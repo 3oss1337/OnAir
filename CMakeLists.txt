@@ -62,6 +62,7 @@ target_sources(RadioMic PRIVATE
     source/DSP/DeEsser.cpp
     source/DSP/ParametricEQ.cpp
     source/DSP/Compressor.cpp
+    source/DSP/Limiter.cpp
 
     source/UI/Phase1Component.cpp)
 
@@ -239,3 +240,21 @@ target_compile_definitions(compressor_tests PRIVATE
     JUCE_USE_CURL=0)
 
 add_test(NAME compressor COMMAND compressor_tests)
+
+add_executable(limiter_tests
+    Tests/DSP/limiter_test.cpp
+    source/DSP/Limiter.cpp
+    source/DSP/DspProcessor.cpp)
+
+target_include_directories(limiter_tests PRIVATE source)
+target_compile_features(limiter_tests PRIVATE cxx_std_20)
+target_link_libraries(limiter_tests PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+target_compile_definitions(limiter_tests PRIVATE
+    JUCE_STANDALONE_APPLICATION=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+add_test(NAME limiter COMMAND limiter_tests)

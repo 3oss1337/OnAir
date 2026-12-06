@@ -540,3 +540,17 @@ Downward compression. **threshold `compressor.threshold` [-60,0] dBFS def -18**,
 **gain reduction `gainReductionDb()`** atomic independent. validated; NaN rejected; clamped; unknown ignored; reset; re-prepare; bypass; `parameters()`. 
 
 tests `compressor`. **8/8 CTest.** 
+
+## Phase 8 — Limiter
+
+`radiomic::dsp::Limiter` : `DspModule`, id `limiter`, stage `Limiter`, order 5 (final dynamics; fixed chain last). No placeholder. No code comments. 
+
+**MVP sample-peak limiter; NOT true-peak; NO lookahead.** **`limiter.ceiling` [-24,0] dBFS def -1 dBFS**; **`limiter.release` [1,2000] ms def 50.** 
+
+**`ceilingLin=exp2(ceilingDb*log2(10)/20)`.** per-sample: `target=ceiling/|x| if |x|>ceiling else 1`. **instant attack** `gain=target if target<gain`. **release** `gain+=(target-gain)*releaseC`. **gain bounded [0,1].** **`y=x*gain`.** **hard safety clamp `y` to [-ceiling,+ceiling].** **non-finite `x` sanitized; output never non-finite.** **`|y|<=ceiling` in defined tests (impulse, full-scale tone, transients, rapid level changes, full-scale ±1, custom ceiling).** **no lookahead/oversampling; no true-peak.** 
+
+**telemetry `gainReductionDb()` + `outputPeak()`.** no alloc/locks/IO; noexcept; `setParameter` only atomics; `updateRelease` once/block; no per-sample redesign; no denormal; reset; re-prepare; bypass; `parameters()`. 
+
+tests `limiter`. **9/9 CTest.** 
+
+**Docs:** `docs/architecture.md` §5.8 + §14 say MVP sample-peak no lookahead; this matches; **not claiming true-peak.** 
