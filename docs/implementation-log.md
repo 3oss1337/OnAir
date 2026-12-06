@@ -637,3 +637,9 @@ User chose the product name OnAir. Renamed user-facing identifiers: CMake projec
 Kept on purpose (internal/persisted identifiers; renaming them is churn or breaks compatibility): C++ namespace `radiomic::*`, preset JSON `type` value `radiomic-preset` (persisted format), test target names (`radiomic_tests`, ...), source directory `source/`. Can be renamed later if wanted.
 
 GitHub repository rename is not possible from this environment (no gh CLI; API needs a token I will not read). User renames on GitHub: repo Settings -> Rename -> OnAir; GitHub redirects the old URL, then the remote can be updated.
+
+## Installer + virtual cable licensing research
+
+- VB-CABLE is **donationware**. VB-Audio licensing page: distribution/reselling requires buying licenses on their webshop (or an agreement); easiest compliant route is pointing users at the official download. Scream is MS-PL but is a **playback** device that needs **test signing on Windows 11** - rejected (security/anti-cheat). Voicemeeter distribution rules allow embedding under conditions, but it is heavier.
+- Decision: **do not bundle or commit the cable installer**. `installer/OnAir.iss` (Inno Setup 6) installs OnAir per-user, creates shortcuts, and optionally opens https://vb-audio.com/Cable/. If the user buys distribution licenses later, the official installer can be added as a release asset / installer payload.
+- Built `OnAir-Setup-0.1.0.exe`; tested silent install into a temp dir (OnAir.exe + uninstaller present) and silent uninstall (directory removed). Installer output gitignored.

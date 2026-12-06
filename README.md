@@ -75,6 +75,16 @@ or `cmake --preset windows-msvc; cmake --build --preset windows-msvc`.
 
 Output app: `build/.../OnAir.exe` (Windows) / `OnAir` (macOS).
 
+## Installer
+
+`installer/OnAir.iss` builds a per-user Windows installer with Inno Setup 6:
+
+```powershell
+ISCC installer/OnAir.iss
+```
+
+Output: `installer/Output/OnAir-Setup-<version>.exe`. VB-CABLE is **not** bundled (its donationware license requires a distribution agreement with VB-Audio); the installer only offers to open its official download page. Installer output is gitignored - attach it to a GitHub release instead of committing it.
+
 ## Run tests
 
 ```sh

@@ -36,3 +36,6 @@ Thumbs.db
 *.log
 *.tmp
 *.cache
+
+# Installer output (built artifact; not committed)
+installer/Output/
