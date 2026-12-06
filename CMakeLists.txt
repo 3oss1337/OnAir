@@ -60,6 +60,7 @@ target_sources(RadioMic PRIVATE
     source/DSP/HighPassFilter.cpp
     source/DSP/DownwardExpander.cpp
     source/DSP/DeEsser.cpp
+    source/DSP/ParametricEQ.cpp
 
     source/UI/Phase1Component.cpp)
 
@@ -201,3 +202,21 @@ target_compile_definitions(deesser_tests PRIVATE
     JUCE_USE_CURL=0)
 
 add_test(NAME deesser COMMAND deesser_tests)
+
+add_executable(eq_tests
+    Tests/DSP/eq_test.cpp
+    source/DSP/ParametricEQ.cpp
+    source/DSP/DspProcessor.cpp)
+
+target_include_directories(eq_tests PRIVATE source)
+target_compile_features(eq_tests PRIVATE cxx_std_20)
+target_link_libraries(eq_tests PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+target_compile_definitions(eq_tests PRIVATE
+    JUCE_STANDALONE_APPLICATION=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+add_test(NAME eq COMMAND eq_tests)

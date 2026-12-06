@@ -506,3 +506,23 @@ Detector: RBJ constant-0dB **bandpass** sibilance band; **separate** filter inst
 **Gain-reduction telemetry `gainReductionDb()`** atomic. Validated; NaN/Inf rejected; clamped; unknown ignored; no non-finite; denormal; reset; re-prepare; bypass; no alloc/locks/IO; noexcept; no per... note per-sample transcendental + Phase 11 perf. 
 
 Tests `deesser` (split-band; sibilance triggers; low-freq not; more sibilance more reduction; max bounded; detector not audible; validation; no-nonfinite; reset; bypass; re-prepare; bandpass). **6/6 CTest passed.** 
+
+## (a)(b)(c) applied + verified; Phase 6 — Parametric EQ
+
+(a) `DspProcessor dsp_` wired into `AudioEngine::audioDeviceIOCallbackWithContext`; `dsp_.prepare` in `audioDeviceAboutToStart`; ordered chain; mono scratch `std::array` `kMaxChunk=512`, **no callback alloc**, chunked (no assumption n<=maxBlock); output safe. `DspProcessor::setGlobalBypass` + `AudioEngine::setGlobalBypass`. `dsp()`. 
+
+(b) Real-time + CPU (not claiming measured/100x; user dropped measurable-perf requirement; goal min-CPU + RT + low-latency + no dropped audio): **`setParameter` only sets atomics; no recompute inside `setParameter`; coefficient recompute once per block on audio thread reading atomics; no data race on `bp_`/`attackCoeff_`/`sec`. `pow(10,x)->exp2`. no per-sample redesign; `std::fill`; no alloc; `noexcept`.** 
+
+(c) `DspModule::parameters()` `std::span<const ParameterDef>`; per-module `kParameters`; `DspProcessor::saveState`/`loadState` versioned JSON (schemaVersion, order, globalBypass, stages id/enabled/present/params; validate+clamp; unknown ignored; malformed safe; off-audio). 
+
+**6/6 -> 7/7.**
+
+## Phase 6 — Parametric EQ
+
+`radiomic::dsp::ParametricEQ` : `DspModule`, id `eq`, stage `EQ`, order 3. No placeholder. No code comments. 
+
+**4-band** (not reorderable chain stage; order HPF->Expander->DeEsser->EQ->Compressor->Limiter). **Band0 LowShelf; band1 Bell; band2 Bell; band3 HighShelf.** RBJ stable biquads (`designLowShelf`,`designHighShelf`,`designPeaking`; `A=10^(g/40)`,`alpha=sinw0/2Q`, normalized; neutral 0dB ~identity). **Per-band enable.** Per-band `eq.bandN.enabled` [0/1] def 1, `eq.bandN.frequency` [20,0.45*Nyquist] (defs 120/1000/4000/10000), `eq.bandN.gain` [-24,24] dB def 0, `eq.bandN.q` [0.1,18] def 0.7071. (16 params; `parameters()`.) validated; NaN/Inf rejected; clamped; unknown ignored; safe <Nyquist. 
+
+**Smooth coefficient changes** recompute once per block + per-sample smoothing; stable DF2T; denormal; no non-finite; no alloc/locks/IO; noexcept; reset; re-prepare; bypass. 
+
+Tests `eq`. **7/7 CTest.** 
