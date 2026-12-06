@@ -49,7 +49,14 @@ juce_add_gui_app(RadioMic
     VERSION "${PROJECT_VERSION}")
 
 target_sources(RadioMic PRIVATE
-    source/App/Main.cpp)
+    source/App/Main.cpp
+    # Phase 1: audio engine + device service (real-time safe; no DSP yet)
+    source/Audio/AudioEngine.cpp
+    source/Audio/AudioDeviceService.cpp
+    # Phase 1: minimal app wiring + UI (not final UI; that is Phase 10)
+    source/UI/Phase1Component.cpp)
+
+target_include_directories(RadioMic PRIVATE source)
 
 target_compile_features(RadioMic PRIVATE cxx_std_20)
 
@@ -58,6 +65,8 @@ target_link_libraries(RadioMic PRIVATE
     juce::juce_events
     juce::juce_graphics
     juce::juce_gui_basics
+    juce::juce_audio_basics
+    juce::juce_audio_devices
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
 
@@ -87,3 +96,24 @@ target_compile_definitions(radiomic_tests PRIVATE
     JUCE_USE_CURL=0)
 
 add_test(NAME smoke COMMAND radiomic_tests)
+
+# Phase 1: pure pass-through / input-conditioning / metering + AudioEngine
+# unit tests (no physical audio device required; hardware path is manual).
+add_executable(passthrough_tests
+    Tests/Audio/passthrough_test.cpp
+    source/Audio/AudioEngine.cpp)
+
+target_include_directories(passthrough_tests PRIVATE source)
+target_compile_features(passthrough_tests PRIVATE cxx_std_20)
+target_link_libraries(passthrough_tests PRIVATE
+    juce::juce_core
+    juce::juce_audio_basics
+    juce::juce_audio_devices
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+target_compile_definitions(passthrough_tests PRIVATE
+    JUCE_STANDALONE_APPLICATION=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+add_test(NAME passthrough COMMAND passthrough_tests)

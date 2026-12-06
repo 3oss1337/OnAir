@@ -124,3 +124,166 @@ configure/build/test run; see "Unresolved issues").
 Phase 0 only. **Stop and wait for approval before Phase 1.** Per user, also
 commit each feature once git is available; do not proceed to Phase 1 without
 approval.
+
+---
+
+## Phase 1 — Audio engine and device lifecycle
+
+**Status:** implemented + built + automated tests passing. **Hardware /
+real-time behavior NOT auto-verified in this headless environment**; a
+reproducible manual verification procedure is documented below (plan rule
+10). NOT claiming real-time verified. (Phase 0 push-reconciliation note
+carried forward.)
+
+### Scope (original Phase 1 + revised §18 where feasible headless)
+
+- `AudioDeviceService` (source/Audio/AudioDeviceService.{h,cpp}) over JUCE
+  `juce::AudioDeviceManager`.
+- `AudioEngine` (source/Audio/AudioEngine.{h,cpp}) : `juce::AudioIODeviceCallback`.
+- Minimal app wiring + Phase-1 UI `Phase1Component` (source/UI/...); full UI
+  is Phase 10. `Main.cpp` uses it.
+- Minimal `AudioCallback` responsibilities are in `AudioEngine` (no separate
+  file; see note).
+
+### Implemented
+
+**AudioDeviceService** (not on audio thread):
+- Enumerate **backends** (`getAvailableDeviceTypes`; JUCE names; e.g.
+  Windows WASAPI/DirectSound, macOS CoreAudio) + **input/output devices**
+  (`scanForDevices` + `getDeviceNames(wantInputNames)`) + **hardware
+  channels** + available **sample rates** + **buffer sizes**.
+- **Explicit input/output selection.** **No loopback auto-selection.** **No
+  silent fallback** to a different device/routing; errors surfaced via
+  `lastError`; `selectDefaultOnFailure=false`. Suggested buffer **64**
+  (32 advanced; 32/64/128/256 offered, intersected with supported; otherwise
+  supported list). Sample rate **0 = device-native** (suggest 48 kHz subject
+  to device support; not forced); reported back. (§18)
+- **start/stop/close**; **removeAudioCallback before stop** safe ordering.
+- **device-change + disconnect** handling (`juce::ChangeBroadcaster` ?
+  `changeListenerCallback`, message thread; re-read setup; no auto-select;
+  optional handler; engine re-prepared via `audioDeviceAboutToStart/Stopped`).
+  No device ? actionable status; app stays usable.
+- **Backend/latency info exposed**; **no fake measured latency**; no silent
+  fallback. `DeviceDiagnostics`.
+- NOTE: **ASIO not enabled** in this build (no ASIO SDK; `JUCE_ASIO=0`);
+  architecture §14 "investigate ASIO where a compatible driver is available"
+  + §18 "Windows: ASIO where available, WASAPI Exclusive/Shared" — abstraction
+  ready (`setCurrentDeviceType`, backend enum), **documented limitation**.
+  WASAPI Shared/Exclusive availability is JUCE/driver-dependent; not silently
+  falling back. **macOS CoreAudio** via JUCE; not verified here.
+
+**AudioEngine** (`juce::AudioIODeviceCallback`):
+- `audioDeviceAboutToStart` (not audio thread): read rate/block/channels;
+  reset; **no allocation**; no DSP prepare (Phase 2+).
+- `audioDeviceStopped`, `audioDeviceError` (lock-free flag + counter; any
+  thread; no logging/alloc).
+- **REAL-TIME callback `audioDeviceIOCallbackWithContext` `noexcept`**;
+  JUCE 9 signature `(const float* const*, int, float* const*, int, int,
+  const AudioIODeviceCallbackContext&)`. **No heap alloc/dealloc, no mutex,
+  no blocking, no file/network I/O, no UI, no exceptions, no unbounded
+  loops.** Snapshot config via relaxed atomics. Preallocated nothing needed.
+- **Input conditioning** (source/Audio/InputConditioning.h): **channel
+  selection**, **mono conversion** (single channel or average-all), **null
+  channel safe**, **finite-value guard** (NaN/±Inf?0). (architecture §4)
+- **Minimal callback**: safe input?output copy **only when monitoring
+  explicitly enabled AND not muted**; else **silence**; outputs **always
+  cleared**; mono?all active outputs (optional stereo); **master gain**
+  (clamped [0,8]); **conservative output ceiling** (clamp [-1,1]); non-
+  finite output never emitted. **No output monitoring unexpectedly**
+  (monitoring default off; master mute default on). **No DSP** (Phase 2+).
+  **No lookahead**; **sample-peak only**; no limiter yet (Phase 8).
+- **`globalBypass` plumbing** (atomic; Phase 1 no DSP ? no output change;
+  documented). **masterMute** (atomic). 
+- **Safe bypass/failure path**: renderer never throws, always silences
+  invalid, zero-length safe.
+- **Variable block sizes** + **zero-length** + **negative numSamples** +
+  null pointers safe (tested). `lastNumSamples`.
+- **32-bit float**; mono internally. 
+- **Metering** (source/Audio/MeteringService.h; architecture `MeteringService`):
+  **lock-free** `std::atomic<float>` (relaxed) **input + output peak + RMS**;
+  sanitized; UI reads snapshot at **25 Hz** (20-30; §8/§14); no DSP on UI.
+- **Diagnostics** (atomic): running, deviceError, **active sample rate**,
+  **block size**, num in/out channels, **callbackCount**, **last/max callback
+  duration µs** (measured; `juce::Time::getMillisecondCounterHiRes`; no
+  alloc), lastNumSamples, audioDeviceErrorCount, **xrunCount**. NOTE: JUCE
+  doesn't uniformly expose per-callback xruns across backends;
+  `audioDeviceError` counted; `xrunCount` reserved, **not faked**. (§10)
+- **`reset()`** safe; no reallocation. 
+
+**Real-time audit:** no `new`/`delete`/`malloc`, no `juce::String` building,
+no `std::vector`, no mutex, no `std::cout`, no file I/O, no UI, no exception
+throwing inside `audioDeviceIOCallbackWithContext`; all shared state atomic;
+renderer `noexcept`. (AGENTS rules 5-8; §6; plan §18.)
+
+### Callback naming note
+JUCE 9 uses `audioDeviceIOCallbackWithContext`. No separate `AudioCallback`
+file; callback logic lives in `AudioEngine`. A thin `AudioCallback` adapter
+can be split later without changing DSP. (documented; not an architecture
+change.)
+
+### Tests (automated; no hardware required)
+`passthrough` (Tests/Audio/passthrough_test.cpp) + existing `smoke`.
+**55 + trivial checks; ALL PASS.** Cover: finite guard; channel select; mono
+mix; null channel/array; invalid-channel fallback; silence-when-not-
+monitoring + poison cleared; copy-when-monitoring+unmuted; master mute;
+master gain + conservative ceiling clamp; NaN sanitization; zero-length;
+null in/out; output non-finite; metering publish/sanitize/reset; **AudioEngine
+callback**: safe defaults; invalid param sanitization; not-monitoring silence;
+monitoring copy; zero-length; null; negative numSamples; metering finite;
+callback-count + duration finite; global-bypass plumbing; stopped; device
+error counted; reset; master-mute. (No physical audio device; no callback
+allocation instrumented test; see manual + note.)
+
+### Build & test results (actually run)
+- CMake configure (VS17 2022 x64, CMake 4.4.4) ?.
+- `cmake --build build --config Release` ? (`RadioMic.exe`,
+  `passthrough_tests.exe`, `radiomic_tests.exe`).
+- `ctest --test-dir build -C Release --output-on-failure` ? **2/2 passed**.
+- Fixed one test-contamination bug (gain/ceiling set invalid then reused) —
+  test bug, not engine bug; re-set gain/ceiling in test. No engine changes.
+- Linked `juce::juce_audio_basics`, `juce::juce_audio_devices`. 
+
+### Honest status vs Phase 1 acceptance
+- **User can select microphone + see input activity:** implemented
+  (explicit selection + input meter + diagnostics; minimal UI); **cannot
+  verify hardware headless** ? manual steps. 
+- **Start/stop + device switching do not crash:** implemented safe ordering;
+  **not verified on real hardware** ? manual.
+- **No output monitoring unexpectedly:** monitoring opt-in + master mute;
+  defaults safe. ?
+- **No heap allocation, mutex, filesystem op, or blocking logging in
+  callback.** ? reviewed; no such calls. (Not instrumented at runtime;
+  hardware soak + allocation instrumentation recommended Phase 11.)
+- **Callback handles zero-length + variable-length blocks safely.** ? tested.
+- **Device sample rate + block size visible in diagnostics.** ?.
+- **No silent fallback; no auto loopback; explicit routing; conservative
+  ceiling + master mute; no silent feature claims.** ?.
+
+### Manual verification procedure (reproducible; platform-specific)
+On a machine with an audio interface + headphones (NOT speakers, to avoid
+feedback):
+1. Build Release (`cmake --build build --config Release`); launch
+   `RadioMic.exe`. 
+2. **Feedback warning:** use headphones for monitoring; monitoring is OFF
+   and master mute ON by default. 
+3. Refresh devices. Confirm backend list (Windows WASAPI/DirectSound; macOS
+   CoreAudio; ASIO absent unless SDK-enabled). Select **input** = your mic;
+   **output** = headphones. Choose buffer 64 (try 32/128/256). 
+4. Start. Confirm diagnostics: backend, device, **sample rate**, **block
+   size**, in/out channels; callbacks increase; no error. **Input meter**
+   responds to speech. **Output meter silent** (monitoring off + muted).
+5. Enable **Monitor output** + unmute master. Confirm clean passthrough in
+   headphones; output meter moves; adjust master gain. 
+6. **Global bypass** toggles (no DSP in P1; no change). 
+7. Stop. Disconnect the device. Confirm no crash + clear error; reconnect;
+   start again. Reconfigure sample rate/buffer; confirm re-prepare. 
+8. Switch input/output device; confirm no silent fallback. 
+
+### Unresolved / limitations (Phase 1)
+- Can't verify real hardware/RT headless. `xrunCount` not faked; rely on
+  `audioDeviceErrorCount` + callback-duration; deeper RT verification Phase
+  11. 
+- `globalBypass` plumbing only (no DSP to bypass in P1). 
+- ASIO not enabled (no SDK); WASAPI availability driver-dependent; no silent
+  fallback; macOS not verified. 
+- **Push reconciliation still pending** (Phase 0). Local commits only.

@@ -1,12 +1,16 @@
 // RadioMic — standalone low-latency microphone processor.
-// Phase 0: minimal JUCE application that opens a basic window.
+// Phase 1: minimal JUCE application + audio engine + device service +
+// safe pass-through monitoring + metering. Minimal UI; full UI is Phase 10.
 //
 // Architecture notes (docs/architecture.md §4):
-//   - The DSP engine is independent of UI and audio-device code.
+//   - The DSP engine is independent of UI and audio-device code. (Phase 1 has
+//     no DSP; safe pass-through only. DSP chain is Phase 2+.)
 //   - The audio callback must never allocate, block, lock, or perform I/O.
-// Phase 0 intentionally wires up no audio; see docs/plan.md Phase 1+.
+//   - Output monitoring is opt-in; master mute; no unexpected monitoring.
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include "UI/Phase1Component.h"
 
 namespace
 {
@@ -21,37 +25,20 @@ public:
                                juce::DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar(true);
-        setContentOwned(new ContentComponent(), true);
-        centreWithSize(640, 480);
+        // Phase 1 component: explicit device selection, safe monitoring, meters.
+        setContentOwned(new radiomic::Phase1Component(), true);
+        centreWithSize(760, 560);
         setResizable(true, true);
         setVisible(true);
     }
 
     void closeButtonPressed() override
     {
-        // Standalone app: closing the window quits. No audio thread is
-        // running in Phase 0, so there is nothing to stop safely here.
+        // Safe quit. Phase1Component stops audio + removes callback in dtor.
         juce::JUCEApplication::getInstance()->systemRequestedQuit();
     }
 
 private:
-    class ContentComponent final : public juce::Component
-    {
-    public:
-        ContentComponent()
-        {
-            addAndMakeVisible(label);
-            label.setText("RadioMic — Phase 0", juce::dontSendNotification);
-            label.setJustificationType(juce::Justification::centred);
-            label.setFont(juce::FontOptions(20.0f));
-        }
-
-        void resized() override { label.setBounds(getLocalBounds()); }
-
-    private:
-        juce::Label label;
-    };
-
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainWindow)
 };
 
@@ -71,7 +58,11 @@ public:
         mainWindow = std::make_unique<MainWindow>(getApplicationName());
     }
 
-    void shutdown() override { mainWindow.reset(); }
+    void shutdown() override
+    {
+        // Safe shutdown: destroy window -> Phase1Component stops audio.
+        mainWindow.reset();
+    }
 
     void systemRequestedQuit() override { quit(); }
 
