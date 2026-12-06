@@ -8,7 +8,9 @@
 
 #include "Audio/AudioDeviceService.h"
 #include "Audio/AudioEngine.h"
+#include "OnAirLookAndFeel.h"
 #include "Presets/PresetService.h"
+#include "Widgets.h"
 
 namespace radiomic
 {
@@ -24,6 +26,7 @@ public:
     void setGainReductionDb(float db);
     void refreshFromChain();
     [[nodiscard]] int preferredHeight() const noexcept;
+
     std::function<void()> beforeChange;
 
     dsp::DspProcessor::Stage stage() const noexcept { return stage_; }
@@ -81,39 +84,46 @@ private:
     void applyPresetJson(const juce::String& json);
     void refreshPresetList();
 
-    static juce::String fmtDb(float linear);
+    OnAirLookAndFeel lookAndFeel_;
 
     AudioDeviceService service_;
     AudioEngine engine_;
     presets::PresetService presetService_;
 
-    juce::Label monitorBanner_;
+    StatusPill statusPill_;
+
+    juce::Label backendLabel_, inputLabel_, channelLabel_, outputLabel_, bufferLabel_;
     juce::ComboBox typeBox_, inputBox_, outputBox_, inputChannelBox_, bufferBox_;
-    juce::ToggleButton monitoringButton_{"Monitor output (opt-in)"};
+    juce::ToggleButton monitoringButton_{"Monitor output"};
     juce::ToggleButton muteButton_{"Master mute"};
     juce::ToggleButton bypassButton_{"Global bypass"};
-    juce::ToggleButton virtualMicButton_{"Output to virtual mic"};
-    juce::Label virtualMicHint_;
+    juce::ToggleButton virtualMicButton_{"Virtual mic output"};
     juce::Slider masterGainSlider_;
     juce::Label masterGainLabel_;
     juce::TextButton refreshButton_{"Refresh"};
     juce::TextButton startButton_{"Start"};
     juce::TextButton stopButton_{"Stop"};
-    juce::Label statusLabel_, diagLabel_, inputMeterLabel_, outputMeterLabel_, feedbackLabel_;
+    juce::Label statusLabel_, feedbackLabel_, virtualMicHint_;
+    juce::TextEditor diagEditor_;
+
+    MeterBar inputMeter_{"IN"};
+    MeterBar outputMeter_{"OUT"};
 
     juce::ComboBox presetBox_;
     juce::TextButton applyPresetButton_{"Apply"};
-    juce::TextButton savePresetButton_{"Save..."};
-    juce::TextButton loadPresetButton_{"Load..."};
+    juce::TextButton savePresetButton_{"Save"};
+    juce::TextButton loadPresetButton_{"Load"};
     juce::TextButton deletePresetButton_{"Delete"};
     juce::TextButton neutralButton_{"Neutral"};
-    juce::TextButton voiceButton_{"Conservative voice"};
+    juce::TextButton voiceButton_{"Voice"};
     std::vector<juce::File> savedPresets_;
     std::vector<juce::String> undoStack_;
 
     juce::Component modulesContainer_;
     juce::Viewport modulesViewport_;
     std::vector<std::unique_ptr<ModulePanel>> modules_;
+
+    juce::Rectangle<int> headerArea_, deviceCardArea_, bottomArea_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

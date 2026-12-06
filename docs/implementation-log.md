@@ -662,3 +662,7 @@ Not changed, with reasons:
 - Mono internally: by design for a mono microphone; stereo would be a separate feature.
 - Detector models: existing peak/RMS envelope followers are appropriate; a psychoacoustic model has no demonstrated requirement.
 - De-esser split-band phase interaction: inherent to time-varying split-band gain; the complement keeps the sum exact. A wideband mode would be a different design, not a fix.
+
+## UI redesign
+
+New dark theme: `source/UI/Theme.h` (palette), `OnAirLookAndFeel` (custom buttons, pill toggles, sliders, combo boxes, popup menus, typography), `Widgets.h` (`MeterBar` gradient peak/RMS meters, `StatusPill`). MainComponent layout rebuilt: header with product name + monitoring status pill, preset row, full-width virtual-mic hint, device card on the left, scrollable module cards on the right with the EQ response curve, bottom meter/diagnostics area. No code comments. Build + 13/13 CTest pass. Visual appearance cannot be verified in this headless environment - manual check required.

@@ -3,14 +3,13 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Audio/VirtualMicRouter.h"
 #include "DSP/Compressor.h"
 #include "DSP/DeEsser.h"
 #include "DSP/DownwardExpander.h"
 #include "DSP/HighPassFilter.h"
 #include "DSP/Limiter.h"
 #include "DSP/ParametricEQ.h"
-
-#include "Audio/VirtualMicRouter.h"
 
 namespace radiomic
 {
@@ -19,16 +18,15 @@ namespace
 {
 constexpr int kMeterRefreshHz = 25;
 constexpr int kRowH = 24;
-constexpr int kGap = 4;
 constexpr int kParamRowH = 24;
-const juce::String kStageNames[dsp::DspProcessor::kNumStages] = {"HPF", "Expander", "De-esser", "EQ", "Compressor", "Limiter"};
-}
+const juce::String kStageNames[dsp::DspProcessor::kNumStages] = {"High-pass", "Expander", "De-esser", "Equalizer", "Compressor", "Limiter"};
 
-juce::String MainComponent::fmtDb(float linear)
+void styleLabel(juce::Label& label, float size, juce::Colour colour, bool bold = false)
 {
-    const float p = std::max(linear, 0.0f);
-    if (p <= 0.0001f) return "-inf dB";
-    return juce::String(juce::Decibels::gainToDecibels(p), 1) + " dB";
+    label.setFont(juce::Font(juce::FontOptions(size, bold ? juce::Font::bold : juce::Font::plain)));
+    label.setColour(juce::Label::textColourId, colour);
+    label.setJustificationType(juce::Justification::centredLeft);
+}
 }
 
 ModulePanel::ModulePanel(dsp::DspProcessor& chain, dsp::DspProcessor::Stage stage, juce::String title)
@@ -36,8 +34,7 @@ ModulePanel::ModulePanel(dsp::DspProcessor& chain, dsp::DspProcessor::Stage stag
 {
     addAndMakeVisible(titleLabel_);
     titleLabel_.setText(title_, juce::dontSendNotification);
-    titleLabel_.setFont(juce::FontOptions(16.0f));
-    titleLabel_.setJustificationType(juce::Justification::centredLeft);
+    styleLabel(titleLabel_, 15.0f, theme::accent, true);
 
     addAndMakeVisible(enableButton_);
     enableButton_.setToggleState(chain_.isStageEnabled(stage_), juce::dontSendNotification);
@@ -48,7 +45,8 @@ ModulePanel::ModulePanel(dsp::DspProcessor& chain, dsp::DspProcessor::Stage stag
 
     addAndMakeVisible(grLabel_);
     grLabel_.setJustificationType(juce::Justification::centredRight);
-    grLabel_.setText("GR: 0.0 dB", juce::dontSendNotification);
+    styleLabel(grLabel_, 12.0f, theme::textMuted);
+    grLabel_.setText("GR 0.0 dB", juce::dontSendNotification);
 
     buildControls();
 }
@@ -70,6 +68,7 @@ void ModulePanel::buildControls()
         pc.slider->setRange(def.minValue, def.maxValue, def.step > 0.0f ? def.step : 0.0);
         pc.slider->setValue(m->getParameter(def.id, def.defaultValue), juce::dontSendNotification);
         if (def.skew > 0.0f && def.skew != 1.0f) pc.slider->setSkewFactor(def.skew);
+        pc.slider->setTextBoxStyle(juce::Slider::TextBoxRight, false, 64, 18);
         pc.slider->setTextValueSuffix(def.unit.empty() ? "" : (" " + juce::String(def.unit)));
         pc.slider->setScrollWheelEnabled(true);
         pc.slider->setDoubleClickReturnValue(true, def.defaultValue);
@@ -80,8 +79,8 @@ void ModulePanel::buildControls()
         pc.slider->onValueChange = [this, id, slider] { chain_.setParameter(stage_, id, static_cast<float>(slider->getValue())); repaint(); };
 
         pc.label = std::make_unique<juce::Label>();
+        styleLabel(*pc.label, 12.0f, theme::textMuted);
         pc.label->setText(juce::String(def.name) + (def.unit.empty() ? "" : (" (" + juce::String(def.unit) + ")")), juce::dontSendNotification);
-        pc.label->setJustificationType(juce::Justification::centredLeft);
 
         addAndMakeVisible(*pc.slider);
         addAndMakeVisible(*pc.label);
@@ -97,23 +96,27 @@ void ModulePanel::refreshFromChain()
     for (auto& pc : params_)
         if (pc.slider != nullptr)
             pc.slider->setValue(m->getParameter(pc.id, pc.slider->getValue()), juce::dontSendNotification);
+    repaint();
 }
 
 void ModulePanel::setGainReductionDb(float db)
 {
-    grLabel_.setText("GR: " + juce::String(db, 1) + " dB", juce::dontSendNotification);
+    grLabel_.setText("GR " + juce::String(db, 1) + " dB", juce::dontSendNotification);
 }
 
 int ModulePanel::preferredHeight() const noexcept
 {
-    const int curve = stage_ == dsp::DspProcessor::Stage::EQ ? 110 : 0;
-    return 12 + 24 + 4 + static_cast<int>(params_.size()) * (kParamRowH + 2) + curve;
+    const int curve = stage_ == dsp::DspProcessor::Stage::EQ ? 112 : 0;
+    return 14 + 26 + 6 + static_cast<int>(params_.size()) * (kParamRowH + 4) + curve;
 }
 
 void ModulePanel::paint(juce::Graphics& g)
 {
-    g.setColour(findColour(juce::ResizableWindow::backgroundColourId).contrasting(0.06f));
-    g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 4.0f);
+    auto card = getLocalBounds().toFloat().reduced(1.0f);
+    g.setColour(theme::panel);
+    g.fillRoundedRectangle(card, 8.0f);
+    g.setColour(theme::outline);
+    g.drawRoundedRectangle(card, 8.0f, 1.0f);
 
     if (stage_ != dsp::DspProcessor::Stage::EQ || curveArea_.isEmpty())
         return;
@@ -123,10 +126,10 @@ void ModulePanel::paint(juce::Graphics& g)
         return;
 
     auto area = curveArea_.toFloat();
-    g.setColour(findColour(juce::ResizableWindow::backgroundColourId).contrasting(0.12f));
-    g.fillRoundedRectangle(area, 3.0f);
+    g.setColour(theme::background);
+    g.fillRoundedRectangle(area, 5.0f);
 
-    g.setColour(findColour(juce::ResizableWindow::backgroundColourId).contrasting(0.25f));
+    g.setColour(theme::outline.withAlpha(0.7f));
     for (double f : {100.0, 1000.0, 10000.0})
     {
         const float x = area.getX() + area.getWidth() * static_cast<float>(std::log10(f / 20.0) / std::log10(1000.0));
@@ -145,87 +148,114 @@ void ModulePanel::paint(juce::Graphics& g)
         if (!started) { curve.startNewSubPath(pt); started = true; }
         else curve.lineTo(pt);
     }
-    g.setColour(juce::Colours::lightgreen);
+    g.setColour(theme::accent);
     g.strokePath(curve, juce::PathStrokeType(1.5f));
 }
 
 void ModulePanel::resized()
 {
-    auto r = getLocalBounds().reduced(6);
-    auto top = r.removeFromTop(24);
-    titleLabel_.setBounds(top.removeFromLeft(140));
-    grLabel_.setBounds(top.removeFromRight(100));
-    enableButton_.setBounds(top.removeFromLeft(100));
-    resetButton_.setBounds(top.removeFromLeft(70));
-    r.removeFromTop(4);
+    auto r = getLocalBounds().reduced(10);
+    auto top = r.removeFromTop(26);
+    titleLabel_.setBounds(top.removeFromLeft(130));
+    grLabel_.setBounds(top.removeFromRight(90));
+    enableButton_.setBounds(top.removeFromLeft(110));
+    resetButton_.setBounds(top.removeFromLeft(64));
+    r.removeFromTop(6);
     for (auto& pc : params_)
     {
         auto row = r.removeFromTop(kParamRowH);
-        pc.label->setBounds(row.removeFromLeft(150));
+        pc.label->setBounds(row.removeFromLeft(140));
         pc.slider->setBounds(row);
-        r.removeFromTop(2);
+        r.removeFromTop(4);
     }
-    curveArea_ = stage_ == dsp::DspProcessor::Stage::EQ ? r.reduced(2) : juce::Rectangle<int>();
+    curveArea_ = stage_ == dsp::DspProcessor::Stage::EQ ? r.reduced(0, 2) : juce::Rectangle<int>();
 }
 
 MainComponent::MainComponent()
 {
+    juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel_);
     setOpaque(true);
     setWantsKeyboardFocus(true);
     populateChain();
 
-    addAndMakeVisible(monitorBanner_);
-    monitorBanner_.setFont(juce::FontOptions(15.0f, juce::Font::bold));
-    monitorBanner_.setJustificationType(juce::Justification::centredLeft);
+    addAndMakeVisible(statusPill_);
 
-    addAndMakeVisible(typeBox_); addAndMakeVisible(inputBox_); addAndMakeVisible(outputBox_); addAndMakeVisible(inputChannelBox_); addAndMakeVisible(bufferBox_);
-    typeBox_.setTextWhenNothingSelected("Backend");
-    inputBox_.setTextWhenNothingSelected("Input microphone");
-    outputBox_.setTextWhenNothingSelected("Output device");
-    inputChannelBox_.setTextWhenNothingSelected("Input channel");
-    bufferBox_.setTextWhenNothingSelected("Buffer");
+    auto addCombo = [this](juce::Label& label, juce::ComboBox& box, const juce::String& text) {
+        addAndMakeVisible(label);
+        styleLabel(label, 11.0f, theme::textMuted, true);
+        label.setText(text, juce::dontSendNotification);
+        addAndMakeVisible(box);
+    };
+    addCombo(backendLabel_, typeBox_, "BACKEND");
+    addCombo(inputLabel_, inputBox_, "MICROPHONE");
+    addCombo(channelLabel_, inputChannelBox_, "INPUT CHANNEL");
+    addCombo(outputLabel_, outputBox_, "OUTPUT DEVICE");
+    addCombo(bufferLabel_, bufferBox_, "BUFFER");
 
-    addAndMakeVisible(monitoringButton_); addAndMakeVisible(muteButton_); addAndMakeVisible(bypassButton_);
+    addAndMakeVisible(monitoringButton_);
+    addAndMakeVisible(muteButton_);
+    addAndMakeVisible(bypassButton_);
+    addAndMakeVisible(virtualMicButton_);
     monitoringButton_.setToggleState(false, juce::dontSendNotification);
     muteButton_.setToggleState(true, juce::dontSendNotification);
     bypassButton_.setToggleState(false, juce::dontSendNotification);
+    virtualMicButton_.setToggleState(false, juce::dontSendNotification);
     monitoringButton_.onClick = [this] { applyControls(); };
     muteButton_.onClick = [this] { applyControls(); };
     bypassButton_.onClick = [this] { applyControls(); };
-
-    addAndMakeVisible(virtualMicButton_);
-    virtualMicButton_.setToggleState(false, juce::dontSendNotification);
     virtualMicButton_.onClick = [this] { updateVirtualMicHint(); };
     outputBox_.onChange = [this] { updateVirtualMicHint(); };
 
-    addAndMakeVisible(virtualMicHint_);
-    virtualMicHint_.setJustificationType(juce::Justification::centredLeft);
-    virtualMicHint_.setColour(juce::Label::textColourId, juce::Colours::lightblue);
-
+    addAndMakeVisible(masterGainLabel_);
+    styleLabel(masterGainLabel_, 11.0f, theme::textMuted, true);
+    masterGainLabel_.setText("MASTER GAIN", juce::dontSendNotification);
     masterGainSlider_.setRange(0.0, 4.0, 0.001);
     masterGainSlider_.setValue(1.0, juce::dontSendNotification);
     masterGainSlider_.setSliderStyle(juce::Slider::LinearHorizontal);
-    masterGainSlider_.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
+    masterGainSlider_.setTextBoxStyle(juce::Slider::TextBoxRight, false, 64, 18);
     masterGainSlider_.onValueChange = [this] { engine_.setMasterGain(static_cast<float>(masterGainSlider_.getValue())); };
     addAndMakeVisible(masterGainSlider_);
-    addAndMakeVisible(masterGainLabel_);
-    masterGainLabel_.setText("Master gain", juce::dontSendNotification);
 
-    addAndMakeVisible(refreshButton_); addAndMakeVisible(startButton_); addAndMakeVisible(stopButton_);
+    addAndMakeVisible(refreshButton_);
+    addAndMakeVisible(startButton_);
+    addAndMakeVisible(stopButton_);
     refreshButton_.onClick = [this] { refreshDevices(); };
     startButton_.onClick = [this] { startAudio(); };
     stopButton_.onClick = [this] { stopAudio(); };
 
-    statusLabel_.setJustificationType(juce::Justification::topLeft);
-    diagLabel_.setJustificationType(juce::Justification::topLeft);
-    addAndMakeVisible(statusLabel_); addAndMakeVisible(diagLabel_); addAndMakeVisible(inputMeterLabel_); addAndMakeVisible(outputMeterLabel_); addAndMakeVisible(feedbackLabel_);
-    feedbackLabel_.setText("Use headphones when monitoring to avoid acoustic feedback.", juce::dontSendNotification);
-    feedbackLabel_.setColour(juce::Label::textColourId, juce::Colours::orange);
-    inputMeterLabel_.setText("Input: -inf dB", juce::dontSendNotification);
-    outputMeterLabel_.setText("Output: -inf dB", juce::dontSendNotification);
-    statusLabel_.setText("Status: idle", juce::dontSendNotification);
+    addAndMakeVisible(inputMeter_);
+    addAndMakeVisible(outputMeter_);
 
-    addAndMakeVisible(presetBox_); addAndMakeVisible(applyPresetButton_); addAndMakeVisible(savePresetButton_); addAndMakeVisible(loadPresetButton_); addAndMakeVisible(deletePresetButton_); addAndMakeVisible(neutralButton_); addAndMakeVisible(voiceButton_);
+    addAndMakeVisible(diagEditor_);
+    diagEditor_.setMultiLine(true);
+    diagEditor_.setReadOnly(true);
+    diagEditor_.setCaretVisible(false);
+    diagEditor_.setWantsKeyboardFocus(false);
+    diagEditor_.setInterceptsMouseClicks(false, false);
+    diagEditor_.setFont(juce::Font(juce::FontOptions(11.0f)));
+    diagEditor_.setColour(juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
+    diagEditor_.setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+    diagEditor_.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+    diagEditor_.setColour(juce::TextEditor::textColourId, theme::textMuted);
+
+    addAndMakeVisible(statusLabel_);
+    styleLabel(statusLabel_, 12.0f, theme::text);
+    statusLabel_.setText("Idle", juce::dontSendNotification);
+
+    addAndMakeVisible(feedbackLabel_);
+    styleLabel(feedbackLabel_, 11.0f, theme::warning);
+    feedbackLabel_.setText("Use headphones when monitoring to avoid feedback.", juce::dontSendNotification);
+
+    addAndMakeVisible(virtualMicHint_);
+    styleLabel(virtualMicHint_, 11.0f, theme::accent2);
+
+    addAndMakeVisible(presetBox_);
+    addAndMakeVisible(applyPresetButton_);
+    addAndMakeVisible(savePresetButton_);
+    addAndMakeVisible(loadPresetButton_);
+    addAndMakeVisible(deletePresetButton_);
+    addAndMakeVisible(neutralButton_);
+    addAndMakeVisible(voiceButton_);
     applyPresetButton_.onClick = [this]
     {
         pushUndo();
@@ -248,24 +278,18 @@ MainComponent::MainComponent()
     };
     savePresetButton_.onClick = [this]
     {
-        auto fc = std::make_shared<juce::FileChooser>("Save preset", juce::File(), "*.json");
+        auto fc = std::make_shared<juce::FileChooser>("Save preset", presetDirectory(), "*.json");
         fc->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
                         [this, fc](const juce::FileChooser& f) { if (presetService_.saveToFile("User", engine_.dsp(), f.getResult())) refreshPresetList(); });
     };
     loadPresetButton_.onClick = [this]
     {
-        auto fc = std::make_shared<juce::FileChooser>("Load preset", juce::File(), "*.json");
+        auto fc = std::make_shared<juce::FileChooser>("Load preset", presetDirectory(), "*.json");
         fc->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                        [this, fc](const juce::FileChooser& f) { if (presetService_.loadFromFile(engine_.dsp(), f.getResult())) refreshModules(); });
+                        [this, fc](const juce::FileChooser& f) { if (presetService_.loadFromFile(engine_.dsp(), f.getResult())) { refreshModules(); refreshPresetList(); } });
     };
 
-    inputChannelBox_.onChange = [this]
-    {
-        if (service_.isRunning())
-        {
-            startAudio();
-        }
-    };
+    inputChannelBox_.onChange = [this] { if (service_.isRunning()) startAudio(); };
 
     engine_.setMonitoringEnabled(false);
     engine_.setMasterMute(true);
@@ -289,6 +313,7 @@ MainComponent::~MainComponent()
     stopTimer();
     stopAudio();
     service_.close();
+    juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
 }
 
 void MainComponent::populateChain()
@@ -315,10 +340,6 @@ void MainComponent::refreshModules()
         modulesContainer_.addAndMakeVisible(*panel);
         modules_.push_back(std::move(panel));
     }
-
-    int totalHeight = 0;
-    for (auto& mp : modules_) totalHeight += mp->preferredHeight() + kGap;
-    modulesContainer_.setSize(std::max(1, modulesViewport_.getMaximumVisibleWidth()), std::max(1, totalHeight));
     resized();
 }
 
@@ -343,6 +364,11 @@ void MainComponent::refreshPresetList()
         presetBox_.addItem(file.getFileNameWithoutExtension(), id++);
     }
     presetBox_.setSelectedId(previous > 0 && previous <= presetBox_.getNumItems() ? previous : 1, juce::dontSendNotification);
+}
+
+void MainComponent::applyPresetJson(const juce::String& json)
+{
+    if (presetService_.applyPreset(engine_.dsp(), json)) refreshModules();
 }
 
 void MainComponent::pushUndo()
@@ -372,11 +398,6 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     return false;
 }
 
-void MainComponent::applyPresetJson(const juce::String& json)
-{
-    if (presetService_.applyPreset(engine_.dsp(), json)) refreshModules();
-}
-
 void MainComponent::applyControls()
 {
     engine_.setMonitoringEnabled(monitoringButton_.getToggleState());
@@ -385,31 +406,19 @@ void MainComponent::applyControls()
     updateMonitorBanner();
 }
 
+void MainComponent::updateMonitorBanner()
+{
+    if (!engine_.isMonitoringEnabled())
+        statusPill_.setStatus("MONITORING OFF", theme::warning);
+    else if (engine_.isMasterMute())
+        statusPill_.setStatus("MUTED", theme::warning);
+    else
+        statusPill_.setStatus("MONITORING ON", theme::accent);
+}
+
 void MainComponent::updateVirtualMicHint()
 {
     virtualMicHint_.setText(juce::String(virtualmic::hintFor(virtualMicButton_.getToggleState(), outputBox_.getText().toStdString())), juce::dontSendNotification);
-}
-
-void MainComponent::updateMonitorBanner()
-{
-    const bool monitoring = engine_.isMonitoringEnabled();
-    const bool muted = engine_.isMasterMute();
-
-    if (!monitoring)
-    {
-        monitorBanner_.setText("MONITORING OFF - enable 'Monitor output' to hear processed audio (input meter works now)", juce::dontSendNotification);
-        monitorBanner_.setColour(juce::Label::textColourId, juce::Colours::orange);
-    }
-    else if (muted)
-    {
-        monitorBanner_.setText("MUTED - turn off 'Master mute' to hear processed audio", juce::dontSendNotification);
-        monitorBanner_.setColour(juce::Label::textColourId, juce::Colours::orange);
-    }
-    else
-    {
-        monitorBanner_.setText("MONITORING ON - use headphones to avoid feedback", juce::dontSendNotification);
-        monitorBanner_.setColour(juce::Label::textColourId, juce::Colours::lightgreen);
-    }
 }
 
 void MainComponent::refreshDevices()
@@ -485,16 +494,16 @@ void MainComponent::startAudio()
 
     if (service_.openAndStart(sel, &engine_))
     {
-        juce::String status = "Status: running";
+        juce::String status = "Running";
         if (virtualMicButton_.getToggleState() && !virtualmic::isLikelyVirtualCable(out.toStdString()))
-            status += " (warning: output is not a virtual cable)";
+            status += " - warning: output is not a virtual cable";
         statusLabel_.setText(status, juce::dontSendNotification);
         refreshChannelList();
         updateVirtualMicHint();
     }
     else
     {
-        statusLabel_.setText("Status: could not start - " + service_.lastError(), juce::dontSendNotification);
+        statusLabel_.setText("Could not start - " + service_.lastError(), juce::dontSendNotification);
     }
 }
 
@@ -502,7 +511,7 @@ void MainComponent::stopAudio()
 {
     service_.removeAudioCallback(&engine_);
     service_.stop();
-    statusLabel_.setText("Status: stopped", juce::dontSendNotification);
+    statusLabel_.setText("Stopped", juce::dontSendNotification);
 }
 
 void MainComponent::timerCallback()
@@ -512,8 +521,8 @@ void MainComponent::timerCallback()
     const auto d = engine_.diagnostics();
     const auto svc = service_.diagnostics();
 
-    inputMeterLabel_.setText("Input: " + fmtDb(inMet.peak) + " peak / " + fmtDb(inMet.rms) + " RMS", juce::dontSendNotification);
-    outputMeterLabel_.setText("Output: " + fmtDb(outMet.peak) + " peak / " + fmtDb(outMet.rms) + " RMS", juce::dontSendNotification);
+    inputMeter_.setLevels(inMet.peak, inMet.rms);
+    outputMeter_.setLevels(outMet.peak, outMet.rms);
 
     juce::String diag;
     diag << "backend=" << svc.backend << "  device=" << svc.deviceName;
@@ -525,8 +534,8 @@ void MainComponent::timerCallback()
     diag << "  us=" << juce::String(d.lastCallbackDurationUs, 1) << "/" << juce::String(d.maxCallbackDurationUs, 1);
     diag << "  dspLatency=" << juce::String(d.dspLatencySamples) << " samples";
     diag << "  monitoring=" << (engine_.isMonitoringEnabled() ? "on" : "off") << "  muted=" << (engine_.isMasterMute() ? "yes" : "no");
-    if (!svc.lastError.empty()) diag << "\nerror: " << svc.lastError;
-    diagLabel_.setText(diag, juce::dontSendNotification);
+    if (!svc.lastError.empty()) diag << "  error: " << svc.lastError;
+    diagEditor_.setText(diag, false);
 
     updateMonitorBanner();
 
@@ -540,80 +549,108 @@ void MainComponent::timerCallback()
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(theme::background);
+
+    auto header = headerArea_;
+    g.setColour(theme::text);
+    g.setFont(juce::Font(juce::FontOptions(28.0f, juce::Font::bold)));
+    g.drawText("OnAir", header.removeFromLeft(120), juce::Justification::centredLeft);
+    g.setColour(theme::accent);
+    g.fillEllipse(header.getX() + 2.0f, header.getCentreY() - 3.0f, 6.0f, 6.0f);
+    header.removeFromLeft(14);
+    g.setColour(theme::textMuted);
+    g.setFont(juce::Font(juce::FontOptions(12.0f)));
+    g.drawText("low-latency microphone processor", header.removeFromLeft(240), juce::Justification::centredLeft);
+
+    auto card = deviceCardArea_.toFloat();
+    g.setColour(theme::panel);
+    g.fillRoundedRectangle(card, 10.0f);
+    g.setColour(theme::outline);
+    g.drawRoundedRectangle(card, 10.0f, 1.0f);
+
+    g.setColour(theme::outline);
+    g.drawHorizontalLine(bottomArea_.getY() - 4, 12.0f, static_cast<float>(getWidth()) - 12.0f);
 }
 
 void MainComponent::resized()
 {
-    auto r = getLocalBounds().reduced(8);
+    auto r = getLocalBounds().reduced(12);
+    headerArea_ = r.removeFromTop(56);
+    {
+        auto statusArea = headerArea_;
+        statusPill_.setBounds(statusArea.removeFromRight(170).reduced(0, 16));
+    }
+    r.removeFromTop(6);
 
-    monitorBanner_.setBounds(r.removeFromTop(28));
-    r.removeFromTop(kGap);
+    auto presetRow = r.removeFromTop(26);
+    presetBox_.setBounds(presetRow.removeFromLeft(200)); presetRow.removeFromLeft(6);
+    applyPresetButton_.setBounds(presetRow.removeFromLeft(60)); presetRow.removeFromLeft(6);
+    neutralButton_.setBounds(presetRow.removeFromLeft(70)); presetRow.removeFromLeft(6);
+    voiceButton_.setBounds(presetRow.removeFromLeft(70)); presetRow.removeFromLeft(6);
+    savePresetButton_.setBounds(presetRow.removeFromLeft(60)); presetRow.removeFromLeft(6);
+    loadPresetButton_.setBounds(presetRow.removeFromLeft(60)); presetRow.removeFromLeft(6);
+    deletePresetButton_.setBounds(presetRow.removeFromLeft(60));
+    r.removeFromTop(4);
+    virtualMicHint_.setBounds(r.removeFromTop(18));
+    r.removeFromTop(6);
 
-    auto presetRow = r.removeFromTop(kRowH);
-    presetBox_.setBounds(presetRow.removeFromLeft(200)); presetRow.removeFromLeft(kGap);
-    applyPresetButton_.setBounds(presetRow.removeFromLeft(70)); presetRow.removeFromLeft(kGap);
-    neutralButton_.setBounds(presetRow.removeFromLeft(100)); presetRow.removeFromLeft(kGap);
-    voiceButton_.setBounds(presetRow.removeFromLeft(140)); presetRow.removeFromLeft(kGap);
-    savePresetButton_.setBounds(presetRow.removeFromLeft(90)); presetRow.removeFromLeft(kGap);
-    loadPresetButton_.setBounds(presetRow.removeFromLeft(90));
-    r.removeFromTop(kGap);
+    bottomArea_ = r.removeFromBottom(64);
+    {
+        auto b = bottomArea_;
+        auto meterRow = b.removeFromTop(24);
+        inputMeter_.setBounds(meterRow.removeFromLeft(meterRow.getWidth() / 2 - 6));
+        meterRow.removeFromLeft(12);
+        outputMeter_.setBounds(meterRow);
+        b.removeFromTop(2);
+        diagEditor_.setBounds(b);
+    }
+    r.removeFromBottom(8);
 
-    auto metersRow = r.removeFromTop(kRowH);
-    inputMeterLabel_.setBounds(metersRow.removeFromLeft(metersRow.getWidth() / 2));
-    outputMeterLabel_.setBounds(metersRow);
-    r.removeFromTop(kGap);
+    deviceCardArea_ = r.removeFromLeft(340);
+    {
+        auto d = deviceCardArea_.reduced(14);
+        d.removeFromTop(6);
+        auto comboRow = [&d](juce::Label& label, juce::ComboBox& box) {
+            label.setBounds(d.removeFromTop(14));
+            box.setBounds(d.removeFromTop(26));
+            d.removeFromTop(5);
+        };
+        comboRow(backendLabel_, typeBox_);
+        comboRow(inputLabel_, inputBox_);
+        comboRow(channelLabel_, inputChannelBox_);
+        comboRow(outputLabel_, outputBox_);
+        comboRow(bufferLabel_, bufferBox_);
 
-    auto statusRow = r.removeFromTop(kRowH);
-    statusLabel_.setBounds(statusRow.removeFromLeft(statusRow.getWidth() / 2));
-    feedbackLabel_.setBounds(statusRow);
-    r.removeFromTop(kGap);
+        d.removeFromTop(3);
+        auto buttonsRow = d.removeFromTop(26);
+        refreshButton_.setBounds(buttonsRow.removeFromLeft(84)); buttonsRow.removeFromLeft(6);
+        startButton_.setBounds(buttonsRow.removeFromLeft(70)); buttonsRow.removeFromLeft(6);
+        stopButton_.setBounds(buttonsRow.removeFromLeft(70));
+        d.removeFromTop(12);
 
-    virtualMicHint_.setBounds(r.removeFromTop(kRowH));
-    r.removeFromTop(kGap);
+        monitoringButton_.setBounds(d.removeFromTop(22));
+        virtualMicButton_.setBounds(d.removeFromTop(22));
+        auto toggles = d.removeFromTop(22);
+        muteButton_.setBounds(toggles.removeFromLeft(140)); toggles.removeFromLeft(6);
+        bypassButton_.setBounds(toggles.removeFromLeft(140));
+        d.removeFromTop(12);
 
-    auto dev = r.removeFromLeft(360);
-    r.removeFromLeft(8);
-
-    auto devRow = [&dev](juce::Component& c) { c.setBounds(dev.removeFromTop(kRowH)); dev.removeFromTop(kGap); };
-    devRow(typeBox_);
-    devRow(inputBox_);
-    devRow(outputBox_);
-    devRow(inputChannelBox_);
-    devRow(bufferBox_);
-
-    auto buttonsRow = dev.removeFromTop(kRowH);
-    refreshButton_.setBounds(buttonsRow.removeFromLeft(90)); buttonsRow.removeFromLeft(kGap);
-    startButton_.setBounds(buttonsRow.removeFromLeft(70)); buttonsRow.removeFromLeft(kGap);
-    stopButton_.setBounds(buttonsRow.removeFromLeft(70));
-    dev.removeFromTop(kGap);
-
-    monitoringButton_.setBounds(dev.removeFromTop(kRowH));
-    dev.removeFromTop(kGap);
-    virtualMicButton_.setBounds(dev.removeFromTop(kRowH));
-    dev.removeFromTop(kGap);
-    auto togglesRow = dev.removeFromTop(kRowH);
-    muteButton_.setBounds(togglesRow.removeFromLeft(140)); togglesRow.removeFromLeft(kGap);
-    bypassButton_.setBounds(togglesRow.removeFromLeft(140));
-    dev.removeFromTop(kGap);
-
-    auto gainRow = dev.removeFromTop(kRowH);
-    masterGainLabel_.setBounds(gainRow.removeFromLeft(100));
-    masterGainSlider_.setBounds(gainRow);
-    dev.removeFromTop(kGap);
-
-    diagLabel_.setBounds(dev);
+        masterGainLabel_.setBounds(d.removeFromTop(14));
+        masterGainSlider_.setBounds(d.removeFromTop(22));
+        d.removeFromTop(10);
+        statusLabel_.setBounds(d.removeFromTop(20));
+        feedbackLabel_.setBounds(d.removeFromTop(30));
+    }
+    r.removeFromLeft(12);
 
     modulesViewport_.setBounds(r);
-
-    int y = 0;
     const int width = std::max(1, modulesViewport_.getMaximumVisibleWidth());
-    modulesContainer_.setSize(width, modulesContainer_.getHeight());
+    int y = 0;
     for (auto& mp : modules_)
     {
         const int h = mp->preferredHeight();
         mp->setBounds(0, y, width, h);
-        y += h + kGap;
+        y += h + 6;
     }
     modulesContainer_.setSize(width, std::max(1, y));
 }

@@ -67,7 +67,8 @@ target_sources(OnAir PRIVATE
     source/Presets/PresetService.cpp
 
     source/UI/Phase1Component.cpp
-    source/UI/MainComponent.cpp)
+    source/UI/MainComponent.cpp
+    source/UI/OnAirLookAndFeel.cpp)
 
 target_include_directories(OnAir PRIVATE source)
 
