@@ -56,6 +56,8 @@ target_sources(RadioMic PRIVATE
     # Phase 2: DSP framework + parameter infrastructure (no concrete DSP effects yet)
     source/DSP/DspProcessor.cpp
     source/Parameters/ParameterStore.cpp
+    # Phase 3: high-pass filter
+    source/DSP/HighPassFilter.cpp
     # Phase 1: minimal app wiring + UI (not final UI; that is Phase 10)
     source/UI/Phase1Component.cpp)
 
@@ -126,7 +128,8 @@ add_test(NAME passthrough COMMAND passthrough_tests)
 add_executable(dsp_framework_tests
     Tests/DSP/dsp_framework_test.cpp
     source/DSP/DspProcessor.cpp
-    source/Parameters/ParameterStore.cpp)
+    source/Parameters/ParameterStore.cpp
+)
 
 target_include_directories(dsp_framework_tests PRIVATE source)
 target_compile_features(dsp_framework_tests PRIVATE cxx_std_20)
@@ -140,3 +143,22 @@ target_compile_definitions(dsp_framework_tests PRIVATE
     JUCE_USE_CURL=0)
 
 add_test(NAME dsp_framework COMMAND dsp_framework_tests)
+
+# Phase 3: high-pass filter
+add_executable(hpf_tests
+    Tests/DSP/hpf_test.cpp
+    source/DSP/HighPassFilter.cpp
+    source/DSP/DspProcessor.cpp)
+
+target_include_directories(hpf_tests PRIVATE source)
+target_compile_features(hpf_tests PRIVATE cxx_std_20)
+target_link_libraries(hpf_tests PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+target_compile_definitions(hpf_tests PRIVATE
+    JUCE_STANDALONE_APPLICATION=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+add_test(NAME hpf COMMAND hpf_tests)

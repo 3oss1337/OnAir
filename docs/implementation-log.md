@@ -405,3 +405,72 @@ CMake + `source/DSP/DspProcessor.cpp` + `source/Parameters/ParameterStore.cpp`;
 No concrete effects; no wiring into `AudioEngine` yet; `numChannels` in
 `ProcessSpec` reserved (mono internal); `step`/`skew` metadata (applied by
 UI/Phase 9); not claiming DSP complete. 
+
+---
+
+## Phase 3 — High-pass filter
+
+**Status:** implemented + built + automated tests passing (4/4 CTest; HPF
+~many checks + Phase 1/2). Concrete `hpf` module on top of the Phase 2
+framework; **not reordered** (still stage 0); **no placeholder DSP**; no
+other stages touched. 
+
+### Implementation (source/DSP/HighPassFilter.{h,cpp}) — architecture §5.3; plan §6
+- **Stable second-order high-pass biquad.** **RBJ cookbook** high-pass,
+  **Butterworth Q**; `designHighPass(sampleRate,cutoff,q)`; normalized
+  `a0=1`. 
+- **Cascaded sections for steeper slopes.** **`hpf.slope`** = dB/oct:
+  **12** (1 section) or **24** (2 sections); `slopeToSections`;
+  `sanitizeSlope` (12/24 only; invalid?12). `kMaxSections=2`. **`hpf` order
+  unchanged**; no arbitrary reorder. 
+- **Butterworth cascade Q** per section `Q_k = 1/(2 cos((2k+1)p/4N))`
+  (N=1?1/v2˜0.7071; N=2?0.5412/1.3066). 
+- **Cutoff validation.** `hpf.cutoff` finite; clamp `[kMinCutoffHz=1,
+  safe max = kMaxCutoffFractionOfNyquist(0.45)·Nyquist]`; **always safe
+  below Nyquist**; **NaN/Inf rejected**; safe at **44.1/48/88.2/96 kHz**;
+  `clampCutoff`; `safeMaxCutoffHz`. Default **80 Hz**, slope **12**
+  (plan §16). 
+- **Smooth coefficient changes** to avoid zipper/clicks: smoothed cutoff
+  (`SmoothedValue`, ~15 ms); **target coefficients redesigned ONCE PER
+  BLOCK** (control rate), **NOT per sample** (§14); **per-sample
+  coefficient smoothing** toward target; slope change resets state, no
+  realloc; `reset` snaps coefficients. **No per-sample transcendental
+  redesign.** 
+- **Stable:** **Direct Form II Transposed** per section; **denormal
+  flush** on state; **non-finite input + output sanitized**; no unbounded
+  loops; noexcept. 
+- `prepare` allocates **fixed preallocated** `kMaxSections` storage; not
+  on audio thread; `reset` clears state **without reallocating**; 
+  **re-prepare** safe; variable block sizes; **zero-length/null** safe; 
+  **32-bit float**; no per-sample costs beyond arithmetic. 
+- `DspModule` contract; `moduleId()=="hpf"`; `hpf.cutoff`,`hpf.slope`
+  stable ids; `setParameter` noexcept + validated; `getParameter`;
+  **per-module bypass** (`setEnabled`/`setBypass`; `DspProcessor` skips;
+  `HighPassFilter::process` no-op when disabled); **bypass unchanged**;
+  **`hpf`** inserted at `DspProcessor::Stage::HPF`. 
+- **No UI/audio-device types in DSP**; no JUCE audio; `juce_core` not
+  required by `HighPassFilter` itself. 
+
+### Real-time check (Phase 3)
+noexcept; no alloc in `process`; fixed preallocated sections; no locks
+beyond atomic slope; no I/O; no per-sample transcendental redesign; safe
+output. 
+
+### Tests (hpf; no hardware)
+Defaults/id; second-order stable + no non-finite at **44.1/48/88.2/96
+kHz**; NaN/Inf input; **low freq attenuated per cutoff/slope**; ~**-3 dB
+at cutoff**; **passband ~unity within tolerance**; **24 dB/oct steeper
+than 12**; **12 ~-12/oct, 24 ~-24/oct**; slope selection + invalid;
+cutoff validation (clamp min/max, below Nyquist, NaN/Inf reject, unknown
+ignored); coefficients finite; Butterworth Q; **smoothed rapid cutoff
+changes no clicks + finite**; **bypass unchanged**; **reset**;
+**re-prepare + rate change + cutoff safe**; **variable block sizes +
+zero-length + null**; supported rates. 
+
+### Build
+CMake + `source/DSP/HighPassFilter.cpp`; `hpf_tests`. Clean + Release +
+CTest **4/4**. 
+
+### Note
+One internal editing artifact (literal escape) was introduced + corrected
+before build; final source clean. No engine/DSP contract change. 
