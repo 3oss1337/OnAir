@@ -1,121 +1,113 @@
 # RadioMic
 
-Standalone, low-latency microphone processor. **C++20 + JUCE.**
+A standalone, low-latency microphone processor. Capture a live microphone,
+process it, and optionally monitor the result through a chosen output device —
+all locally, no cloud. **C++20 + JUCE.**
 
-Fixed processing chain (order is central; not user-reorderable in the first
-release — see `docs/architecture.md` §5.2):
+The architectural source of truth is [`docs/architecture.md`](docs/architecture.md);
+the sequential plan is [`docs/plan.md`](docs/plan.md); progress is in
+[`docs/implementation-log.md`](docs/implementation-log.md).
 
-```
-High-pass filter → Downward expander → De-esser → Parametric EQ → Compressor → Limiter
-```
+## Features
 
-- Architecture (technical source of truth): [`docs/architecture.md`](docs/architecture.md)
-- Sequential implementation plan + acceptance criteria: [`docs/plan.md`](docs/plan.md)
-- Build/run log, assumptions, unresolved issues: [`docs/implementation-log.md`](docs/implementation-log.md)
+**Implemented today (Phases 0–1):**
 
-> **Phase 0 status.** This repository currently contains only the project
-> skeleton: a C++20 CMake project, a minimal JUCE window, and a smoke test.
-> No audio engine or DSP is wired up yet (those are Phases 1+ and require
-> separate approval per `docs/plan.md`).
+- **Standalone JUCE application** — opens a window; no plugin/virtual-mic
+  output in this version. (`RadioMic.exe`)
+- **Audio device management** — enumerate audio backends, input/output
+  devices, hardware channels, sample rates, and buffer sizes; **explicit**
+  microphone + output selection; no loopback auto-selection; no silent
+  fallback; start / stop; device-change + disconnect handling; safe re-prepare.
+- **Real-time audio engine** — a single streaming callback on the audio
+  thread; **nothing allocates, locks, blocks, or does I/O inside it**;
+  32-bit float; mono internally; optional stereo output; variable block
+  sizes; zero-length and short blocks handled; non-finite (NaN/Inf) input
+  sanitized; safe bypass/failure path.
+- **Safe monitoring** — output monitoring is **opt-in**; **master mute**;
+  **global bypass** plumbing; **master output gain**; conservative output
+  ceiling; safe passthrough only (no DSP yet); no feedback-by-default.
+- **Input conditioning** — choose a physical input channel or mix inputs to
+  mono; silence on unconnected channels; finite-value guard.
+- **Lock-free metering** — input + output **peak and RMS**, published via
+  atomics and read by the UI at ~25 Hz; never blocks audio.
+- **Diagnostics** — backend, device, active sample rate, block size, channel
+  counts, callback count, last/worst callback duration, error counts; clear
+  messages when no device is available.
+- **Small buffer support** — 32 / 64 / 128 / 256 samples where the backend
+  supports them; suggested 64, 32 advanced; smaller = lower latency, higher
+  dropout risk; device-native sample rate.
+- **Clean C++20 CMake build**, **pinned JUCE 9.0.6**, automated **CTest**
+  suite. Real-time constraints are honored (no allocations, locks, or I/O on
+  the audio thread). 
 
-## Dependencies
-
-| Dependency | Version | Notes |
-|---|---|---|
-| C++ compiler | C++20 | MSVC 2022 (Windows) / Clang or GCC (macOS/Linux) |
-| CMake | ≥ 3.22 | tested with CMake 4.4.4 |
-| JUCE | **9.0.6 (pinned)** | fetched at configure time via `FetchContent`; no second framework |
-
-JUCE is the only third-party framework. It is **reproducibly pinned** to
-release tag `9.0.6` (`RADIOMIC_JUCE_VERSION`, default `9.0.6`) and downloaded
-as a source archive. The archive's SHA-256 is pinned (`RADIOMIC_JUCE_SHA256`, default `08D5A79BB59C6A9A8856215FF0CB3465A14DEC33406FDE2E4404626B3EFCAB21`); set it empty to skip the check. No package manager, no network service, and
-no git submodule are required at build time (a network connection is needed
-only for the one-time archive download; once cached, builds are offline).
-
-### Build prerequisites (Phase 0, this environment)
-
-- **Windows:** Visual Studio 2022 Build Tools (or full VS 2022) with the
-  "Desktop development with C++" workload + a Windows 10/11 SDK; CMake ≥ 3.22.
-- **macOS:** Xcode Command Line Tools; CMake ≥ 3.22. (Architecture targets
-  macOS + Windows; macOS build is not verified in this environment.)
-- Network access for the first configure to download the pinned JUCE archive.
+**Roadmap (not yet implemented; see `docs/plan.md`, one phase at a time):**
+a fixed six-stage chain — **HPF → Downward expander → De-esser → Parametric
+EQ → Compressor → Limiter** — with a common `DspModule` contract, validated
+parameters, smoothing, gain-reduction telemetry, a versioned parameter store,
+and presets; full UI; sample-peak limiter (no lookahead, not true-peak);
+performance verification. Nothing here claims those DSP stages are done yet.
 
 ## Build
 
-### Windows (MSVC 2022)
+Requires a C++20 compiler (MSVC 2022 on Windows / Xcode Clang on macOS),
+**CMake ≥ 3.22**, and network on first configure to fetch the pinned JUCE
+**9.0.6** source archive. 
+
+```sh
+cmake -S . -B build
+cmake --build build --config Release
+```
+
+Windows (MSVC 2022) explicitly:
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-or with presets:
+or `cmake --preset windows-msvc && cmake --build --preset windows-msvc`.
 
-```powershell
-cmake --preset windows-msvc
-cmake --build --preset windows-msvc
-```
-
-### macOS / Linux
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
-
-The standalone application is produced as `RadioMic` (`build/.../RadioMic`;
-on Windows `RadioMic.exe`). Phase 0 opens a basic window titled `RadioMic`.
+Output app: `build/.../RadioMic.exe` (Windows) / `RadioMic` (macOS).
 
 ## Run tests
 
-Automated tests use CTest. From a configured+built tree:
-
-```powershell
+```sh
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-or with presets: `ctest --preset windows-msvc` (macOS: `ctest --preset macos`).
+(or `ctest --test-dir build --output-on-failure` on single-config generators;
+tests can also run the built `radiomic_tests` / `passthrough_tests` binaries
+directly.)
 
-Tests can also be run directly: `build/.../radiomic_tests` (Windows:
-`radiomic_tests.exe`). The test binary returns `0` on success, `1` on failure.
+## Run
 
-## Real-time audio constraints (non-negotiable — `AGENTS.md`, `docs/architecture.md` §6)
+Launch the app. Pick a **backend**, **microphone**, and **output**, choose a
+buffer, press **Start**. Monitoring stays **off** and **muted** until you
+enable it; **use headphones** when monitoring to avoid acoustic feedback.
+No device? The app stays usable and shows a clear status.
 
-- Audio callback: **no heap allocation/deallocation, no mutex/blocking, no
-  file or network I/O, no UI, no exceptions, no unbounded loops.**
-- Allocate/prepare all buffers and processors before starting/reconfiguring
-  the stream; reuse preallocated storage.
-- Parameters and meter snapshots cross threads via atomics or bounded
-  lock-free mechanisms; multi-field state uses a coherent snapshot strategy.
-- Guard against NaN/Inf and denormals; provide safe bypass/failure paths.
-- 32-bit float; mono internally; variable block sizes; supported rates at
-  minimum 44.1 / 48 / 88.2 / 96 kHz; **no lookahead** in the MVP limiter;
-  no oversampling, linear-phase, convolution, or FFT in the MVP.
-- MVP limiting is **sample-peak, not true-peak** (stated in UI/docs).
+## Dependencies
 
-## Formatting & static analysis
-
-`.clang-format`, `.clang-tidy`, `.editorconfig` are provided; apply with
-`clang-format` / `clang-tidy` where available. CMake enables
-`juce_recommended_warning_flags`. (Tool availability is environment-specific.)
+- **JUCE 9.0.6** (pinned; `FetchContent`; SHA-256 verified) — only
+  third-party framework. **C++20.** **CMake ≥ 3.22.** No other libraries.
 
 ## Layout
 
 ```
-CMakeLists.txt
-CMakePresets.json
-README.md
-docs/                 architecture.md, plan.md, implementation-log.md
-source/               app + engine sources (DSP independent of UI/audio I/O)
-  App/ Audio/ DSP/ Parameters/ Presets/ UI/ Diagnostics/
-Tests/                automated tests
-  DSP/ State/ Integration/ smoke_test.cpp
+CMakeLists.txt  CMakePresets.json
+source/   App/ Audio/ DSP/ Parameters/ Presets/ UI/ Diagnostics/
+Tests/    Audio/ DSP/ State/ Integration/
+docs/     architecture.md plan.md implementation-log.md
 ```
 
-See `docs/architecture.md` §12 for the target repository structure.
+## Platforms
 
-## Git
+Windows + macOS (JUCE); Windows backend selection exposes what the driver
+supports (no silent fallback). ASIO is **not** enabled in this build (no ASIO
+SDK); CoreAudio on macOS. Hardware verification is a documented manual step.
 
-Commit every feature. Push to `github.com/3oss1337/RadioMic`. (Per the user's
-instruction.) Authentication for pushing must be provided by the environment
-(e.g. git credential manager / SSH key); no secrets are stored in this repo.
+## Notes
+
+MVP limiting (when added) is **sample-peak, not true-peak**; no lookahead.
+See `docs/implementation-log.md` for exact status, limitations, and test
+results. 
