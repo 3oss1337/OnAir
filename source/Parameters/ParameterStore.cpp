@@ -24,7 +24,7 @@ std::size_t ParameterStore::indexOf(std::string_view id) const noexcept
         if (defs_[i].id == id)
             return i;
     }
-    return defs_.size(); // npos
+    return defs_.size(); 
 }
 
 const ParameterDef* ParameterStore::find(std::string_view id) const noexcept
@@ -37,13 +37,13 @@ bool ParameterStore::setParameter(std::string_view id, float value) noexcept
 {
     const std::size_t i = indexOf(id);
     if (i >= defs_.size())
-        return false;                 // unknown id
+        return false;                 
     if (!std::isfinite(value))
-        return false;                 // reject non-finite; no change
+        return false;                 
 
     const float clamped = defs_[i].clamp(value);
 
-    // seqlock write (single writer; readers retry).
+    
     seq_.fetch_add(1, std::memory_order_release);
     values_[i]->store(clamped, std::memory_order_relaxed);
     seq_.fetch_add(1, std::memory_order_release);
@@ -82,13 +82,13 @@ std::vector<ParameterValue> ParameterStore::snapshot() const
     std::vector<ParameterValue> out;
     out.reserve(defs_.size());
 
-    // seqlock read: read seq before + after; retry on concurrent write.
-    // bounded retries for safety.
+    
+    
     for (int attempt = 0; attempt < 16; ++attempt)
     {
         const std::uint32_t s1 = seq_.load(std::memory_order_acquire);
         if (s1 & 1u)
-            continue; // writer active
+            continue; 
 
         out.clear();
         for (std::size_t i = 0; i < defs_.size(); ++i)
@@ -96,10 +96,10 @@ std::vector<ParameterValue> ParameterStore::snapshot() const
 
         const std::uint32_t s2 = seq_.load(std::memory_order_acquire);
         if (s1 == s2)
-            return out; // coherent
+            return out; 
     }
 
-    // Fallback: last-read values (no crash); not strictly coherent.
+    
     out.clear();
     for (std::size_t i = 0; i < defs_.size(); ++i)
         out.push_back({defs_[i].id, values_[i]->load(std::memory_order_relaxed)});
@@ -119,7 +119,7 @@ juce::String ParameterStore::saveToJson() const
     }
     root->setProperty("parameters", juce::var(params.get()));
 
-    return juce::JSON::toString(juce::var(root.get()), /*allOnOneLine*/ false);
+    return juce::JSON::toString(juce::var(root.get()),  false);
 }
 
 bool ParameterStore::loadFromJson(const juce::String& jsonText)
@@ -127,9 +127,9 @@ bool ParameterStore::loadFromJson(const juce::String& jsonText)
     juce::var root;
     const juce::Result result = juce::JSON::parse(jsonText, root);
     if (result.failed() || !root.isObject())
-        return false; // malformed -> no change; caller keeps defaults/current
+        return false; 
 
-    // schema version + migration path.
+    
     int version = kParameterSchemaVersion;
     if (root.hasProperty("schemaVersion"))
     {
@@ -137,15 +137,15 @@ bool ParameterStore::loadFromJson(const juce::String& jsonText)
         if (v.isInt() || v.isInt64() || v.isDouble())
             version = static_cast<int>(v);
     }
-    // Migration: unknown future versions are tolerated; known fields applied
-    // where valid; unknown fields ignored. `version` recorded for migration.
+    
+    
     (void) version;
 
     const juce::var paramsVar = root["parameters"];
     if (!paramsVar.isObject())
     {
-        // Also tolerate a flat object of id->value (forward-compatible).
-        // If nothing usable, report false but don't crash.
+        
+        
     }
 
     auto applyFromObject = [this](const juce::DynamicObject* obj) -> bool
@@ -157,13 +157,13 @@ bool ParameterStore::loadFromJson(const juce::String& jsonText)
         {
             const juce::var& val = prop.value;
             if (!(val.isDouble() || val.isInt() || val.isInt64() || val.isBool()))
-                continue; // ignore unknown/non-numeric fields
+                continue; 
             const std::string id = prop.name.toString().toStdString();
             const float numeric = static_cast<float>(static_cast<double>(val));
             if (!std::isfinite(numeric))
-                continue; // reject non-finite
+                continue; 
             if (setParameter(id, numeric))
-                any = true; // unknown ids ignored safely
+                any = true; 
         }
         return any;
     };
@@ -172,7 +172,7 @@ bool ParameterStore::loadFromJson(const juce::String& jsonText)
     if (const auto* p = paramsVar.getDynamicObject())
         appliedAny = applyFromObject(p);
 
-    // Flat fallback: apply numeric props on root excluding schemaVersion.
+    
     if (!appliedAny)
     {
         if (const auto* rootObj = root.getDynamicObject())
@@ -190,4 +190,4 @@ bool ParameterStore::loadFromJson(const juce::String& jsonText)
     return appliedAny;
 }
 
-} // namespace radiomic::parameters
+} 

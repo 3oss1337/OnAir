@@ -7,7 +7,7 @@ namespace radiomic::dsp
 
 HighPassFilter::HighPassFilter()
 {
-    // sensible defaults; safe before prepare() too.
+    
     cutoffSmoothed_.setImmediate(kDefaultCutoffHz);
     cutoffSmoothed_.reset(kDefaultCutoffHz, 48000.0, kSmoothingMs);
     slopeDb_.store(kDefaultSlopeDbPerOctave, std::memory_order_relaxed);
@@ -33,21 +33,21 @@ float HighPassFilter::safeMaxCutoffHz() const noexcept
 float HighPassFilter::clampCutoff(float hz) const noexcept
 {
     if (!std::isfinite(hz))
-        return kDefaultCutoffHz;  // reject non-finite -> default
+        return kDefaultCutoffHz;  
     const float maxCutoff = safeMaxCutoffHz();
     if (maxCutoff < kMinCutoffHz)
         return kMinCutoffHz;
     if (hz < kMinCutoffHz)
         return kMinCutoffHz;
     if (hz > maxCutoff)
-        return maxCutoff;         // safe below Nyquist
+        return maxCutoff;         
     return hz;
 }
 
 double HighPassFilter::butterworthSectionQ(int sectionIndex, int numSections) noexcept
 {
     if (numSections <= 1)
-        return 1.0 / std::sqrt(2.0); // Butterworth 2nd-order Q = 1/sqrt(2)
+        return 1.0 / std::sqrt(2.0); 
     const double n = static_cast<double>(numSections);
     const double k = static_cast<double>(sectionIndex);
     const double angle = (2.0 * k + 1.0) * kPi / (4.0 * n);
@@ -73,7 +73,7 @@ HighPassFilter::BiquadCoeffs HighPassFilter::designHighPass(double sampleRate, d
     if (!(Q > 0.0) || !std::isfinite(Q))
         Q = 1.0 / std::sqrt(2.0);
 
-    // RBJ cookbook high-pass.
+    
     const double w0 = 2.0 * kPi * fc / fs;
     const double cosw0 = std::cos(w0);
     const double sinw0 = std::sin(w0);
@@ -101,7 +101,7 @@ HighPassFilter::BiquadCoeffs HighPassFilter::designHighPass(double sampleRate, d
     return c;
 }
 
-// ---------------------------------------------------------------------------
+
 void HighPassFilter::prepare(const ProcessSpec& spec)
 {
     sampleRate_ = spec.sampleRate > 0.0 ? spec.sampleRate : 48000.0;
@@ -165,18 +165,18 @@ void HighPassFilter::recomputeTargets(float cutoffHz) noexcept
         }
         else
         {
-            sec.target = BiquadCoeffs{}; // identity passthrough
+            sec.target = BiquadCoeffs{}; 
         }
     }
 }
 
-// ---------------------------------------------------------------------------
+
 void HighPassFilter::setParameter(ParameterId id, float value) noexcept
 {
     if (id == kParamCutoff)
     {
         if (!std::isfinite(value))
-            return; // reject non-finite
+            return; 
         cutoffSmoothed_.setTarget(clampCutoff(value));
     }
     else if (id == kParamSlope)
@@ -186,10 +186,10 @@ void HighPassFilter::setParameter(ParameterId id, float value) noexcept
         {
             slopeDb_.store(newSlope, std::memory_order_relaxed);
             numSections_.store(slopeToSections(newSlope), std::memory_order_relaxed);
-            clearState(); // avoid clicks on slope change; no realloc
+            clearState(); 
         }
     }
-    // unknown ids ignored
+    
 }
 
 float HighPassFilter::getParameter(ParameterId id, float fallback) const noexcept
@@ -201,34 +201,34 @@ float HighPassFilter::getParameter(ParameterId id, float fallback) const noexcep
     return fallback;
 }
 
-// ---------------------------------------------------------------------------
+
 void HighPassFilter::process(AudioBlock& block) noexcept
 {
-    // REAL-TIME SAFE: noexcept; no allocation; no locks; no I/O.
+    
     if (!isEnabled())
-        return; // per-module bypass
+        return; 
     if (!prepared_ || block.samples == nullptr || block.numSamples <= 0)
         return;
 
     const int n = block.numSamples;
     const int sections = numSections_.load(std::memory_order_relaxed);
 
-    // ---- control-rate coefficient redesign ONCE PER BLOCK ---------------
+    
     const float fc = clampCutoff(cutoffSmoothed_.getNext());
     recomputeTargets(fc);
 
     const float smooth = coeffSmooth_;
 
-    // ---- per-sample DSP; per-sample coefficient smoothing (no redesign) --
+    
     for (int i = 0; i < n; ++i)
     {
-        float x = sanitizeSample(block.samples[i]); // finite guard input
+        float x = sanitizeSample(block.samples[i]); 
 
         for (int k = 0; k < sections; ++k)
         {
             auto& sec = sections_[static_cast<std::size_t>(k)];
 
-            // smooth coefficients toward target (per-sample lerp; no redesign)
+            
             if (smooth <= 0.0f)
             {
                 sec.current = sec.target;
@@ -242,7 +242,7 @@ void HighPassFilter::process(AudioBlock& block) noexcept
                 sec.current.a2 += (sec.target.a2 - sec.current.a2) * smooth;
             }
 
-            // Direct Form II Transposed biquad.
+            
             const float y = sec.current.b0 * x + sec.s1;
             sec.s1 = sec.current.b1 * x - sec.current.a1 * y + sec.s2;
             sec.s2 = sec.current.b2 * x - sec.current.a2 * y;
@@ -253,8 +253,8 @@ void HighPassFilter::process(AudioBlock& block) noexcept
             x = sanitizeSample(y);
         }
 
-        block.samples[i] = sanitizeSample(x); // never emit non-finite
+        block.samples[i] = sanitizeSample(x); 
     }
 }
 
-} // namespace radiomic::dsp
+} 

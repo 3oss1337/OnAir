@@ -13,7 +13,7 @@ void DspProcessor::prepare(const ProcessSpec& spec)
         if (stage)
             stage->prepare(spec_);
     }
-    // also reset after prepare
+    
     for (auto& stage : stages_)
     {
         if (stage)
@@ -33,7 +33,7 @@ void DspProcessor::reset() noexcept
 
 void DspProcessor::process(AudioBlock& block) noexcept
 {
-    // Real-time safe: no alloc, no locks, no I/O, no throw.
+    
     if (block.samples == nullptr || block.numSamples <= 0)
         return;
 
@@ -41,23 +41,23 @@ void DspProcessor::process(AudioBlock& block) noexcept
 
     if (!prepared_ || globalBypass_.load(std::memory_order_relaxed))
     {
-        // safe passthrough + finite + denormal guard; no module calls.
+        
         sanitizeBlock(block.samples, n);
         return;
     }
 
-    // FIXED order 0..kNumStages-1. Skip empty + disabled. (§5.2)
+    
     for (int s = 0; s < kNumStages; ++s)
     {
         DspModule* m = stages_[static_cast<std::size_t>(s)].get();
         if (m == nullptr)
             continue;
         if (!m->isEnabled())
-            continue; // bypassed module leaves signal unchanged (within tol)
+            continue; 
         m->process(block);
     }
 
-    // final safety: finite + denormal.
+    
     sanitizeBlock(block.samples, n);
 }
 
@@ -113,4 +113,4 @@ float DspProcessor::getParameter(Stage stage, ParameterId id, float fallback) co
     return fallback;
 }
 
-} // namespace radiomic::dsp
+} 

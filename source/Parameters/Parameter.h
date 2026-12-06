@@ -1,6 +1,6 @@
-// Phase 2 — Parameter model (docs/architecture.md §7; plan §5).
-// Stable string id, display name, unit, range, step/skew, default,
-// validation. Invalid values are clamped or rejected before DSP.
+
+
+
 
 #pragma once
 
@@ -17,20 +17,20 @@ inline constexpr int kParameterSchemaVersion = 1;
 
 struct ParameterDef
 {
-    std::string id;            // stable, automation-ready (e.g. "hpf.cutoff")
-    std::string name;          // display name
-    std::string unit;          // e.g. "Hz", "dB", "ms", "ratio", ""
+    std::string id;            
+    std::string name;          
+    std::string unit;          
     float minValue = 0.0f;
     float maxValue = 1.0f;
     float defaultValue = 0.0f;
-    float step = 0.0f;         // 0 = continuous
-    float skew = 1.0f;         // 1 = linear; reserved for skewed ranges
+    float step = 0.0f;         
+    float skew = 1.0f;         
     bool automatable = true;
 
     [[nodiscard]] float clamp(float value) const noexcept
     {
         if (!std::isfinite(value))
-            return defaultValue;  // reject non-finite -> default
+            return defaultValue;  
         if (maxValue < minValue)
             return value;
         return std::min(std::max(value, minValue), maxValue);
@@ -48,4 +48,4 @@ struct ParameterValue
     float value = 0.0f;
 };
 
-} // namespace radiomic::parameters
+} 

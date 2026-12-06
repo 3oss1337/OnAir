@@ -8,7 +8,7 @@ namespace radiomic
 
 namespace
 {
-constexpr int kMeterRefreshHz = 25; // 20-30 Hz (architecture §8/§14)
+constexpr int kMeterRefreshHz = 25; 
 
 juce::String fmtDb(float linear)
 {
@@ -17,7 +17,7 @@ juce::String fmtDb(float linear)
         return "-inf dB";
     return juce::String(juce::Decibels::gainToDecibels(p), 1) + " dB";
 }
-} // namespace
+} 
 
 Phase1Component::Phase1Component()
 {
@@ -37,7 +37,7 @@ Phase1Component::Phase1Component()
     addAndMakeVisible(bufferLabel_);
     addAndMakeVisible(bufferBox_);
 
-    // Safe defaults: monitoring OFF, master mute ON, bypass off. (§9)
+    
     monitoringButton_.setToggleState(false, juce::dontSendNotification);
     muteButton_.setToggleState(true, juce::dontSendNotification);
     bypassButton_.setToggleState(false, juce::dontSendNotification);
@@ -67,7 +67,7 @@ Phase1Component::Phase1Component()
     inputMeterLabel_.setText("Input: -inf dB", juce::dontSendNotification);
     outputMeterLabel_.setText("Output: -inf dB", juce::dontSendNotification);
 
-    // Match safe engine defaults.
+    
     engine_.setMonitoringEnabled(false);
     engine_.setMasterMute(true);
     engine_.setGlobalBypass(false);
@@ -114,7 +114,7 @@ void Phase1Component::refreshDevices()
     inputBox_.addItem("(none)", id++);
     for (const auto& name : service_.getAvailableInputDevices(type.toStdString()))
         inputBox_.addItem(name, id++);
-    inputBox_.setSelectedId(1, juce::dontSendNotification); // no loopback auto-select
+    inputBox_.setSelectedId(1, juce::dontSendNotification); 
 
     outputBox_.clear(juce::dontSendNotification);
     id = 1;
@@ -126,7 +126,7 @@ void Phase1Component::refreshDevices()
     bufferBox_.clear(juce::dontSendNotification);
     id = 1;
     auto sizes = service_.getAvailableBufferSizes();
-    // Always offer suggested sizes; intersect with supported where known. (§18)
+    
     static const int kSuggested[4] = {32, 64, 128, 256};
     if (sizes.empty())
     {
@@ -157,7 +157,7 @@ void Phase1Component::startAudio()
 
     const int buf = bufferBox_.getText().getIntValue();
     sel.bufferSizeSamples = buf > 0 ? buf : AudioDeviceService::kSuggestedBufferSize;
-    sel.sampleRate = 0.0; // use device-native; suggest 48 kHz subject to support; reported back
+    sel.sampleRate = 0.0; 
     sel.useDefaultInputChannels = true;
     sel.useDefaultOutputChannels = true;
 
@@ -169,7 +169,7 @@ void Phase1Component::startAudio()
     }
     else
     {
-        // No silent fallback; surface actionable error; keep app usable.
+        
         statusLabel_.setText("Status: could not start — " + service_.lastError(), juce::dontSendNotification);
     }
 }
@@ -183,7 +183,7 @@ void Phase1Component::stopAudio()
 
 void Phase1Component::timerCallback()
 {
-    // Read lock-free snapshots; no DSP on UI thread; modest refresh.
+    
     const auto inMet = engine_.inputMeter();
     const auto outMet = engine_.outputMeter();
     const auto d = engine_.diagnostics();
@@ -226,7 +226,7 @@ void Phase1Component::resized()
 
     auto row = [&](juce::Component& c) { c.setBounds(r.removeFromTop(rowH)); r.removeFromTop(gap); };
 
-    // Backend + device rows: label + control
+    
     {
         auto a = r.removeFromTop(rowH); typeLabel_.setBounds(a.removeFromLeft(160)); typeBox_.setBounds(a); r.removeFromTop(gap);
         auto b = r.removeFromTop(rowH); inputLabel_.setBounds(b.removeFromLeft(160)); inputBox_.setBounds(b); r.removeFromTop(gap);
@@ -255,4 +255,4 @@ void Phase1Component::resized()
     (void) row;
 }
 
-} // namespace radiomic
+} 

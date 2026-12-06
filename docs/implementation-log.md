@@ -474,3 +474,21 @@ CTest **4/4**.
 ### Note
 One internal editing artifact (literal escape) was introduced + corrected
 before build; final source clean. No engine/DSP contract change. 
+
+## Comment policy + Phase 4
+
+All C++/CMake comments stripped; no code comments going forward. (No code comments in source or tests.)
+
+## Phase 4 — Downward expander
+
+Implemented `radiomic::dsp::DownwardExpander` : `DspModule`, module id `expander`, stage `DspProcessor::Stage::Expander` (order 1; fixed chain unchanged). No placeholder. No code comments.
+
+Detector choice: **peak envelope** `env` on `|x|`, smoothed with attack/release one-pole; chosen for MVP simplicity + speech; documented here. (RMS could be added later; not silently mixed.)
+
+Downward expansion curve (not hard gate): `reduction_db = 0` if `levelDb >= threshold`; else `over*(ratio-1)/ratio`; `over=threshold-levelDb`; bounded by `range`. `targetGain=10^(-reduction/20)`. **gain smoothing** (attack when reducing, release when recovering); `range` caps attenuation; not hard-muted. 
+
+Params: `expander.threshold` [-80,0] dBFS def -45; `expander.ratio` [1,20] def 2; `expander.attack` [0.1,200] ms def 5; `expander.release` [1,2000] ms def 50; `expander.range` [0,60] dB def 12. Validated; NaN/Inf rejected; clamped; unknown ignored. 
+
+**Gain-reduction telemetry** `gainReductionDb()` atomic (lock-free). Real-time safe `process` noexcept; no alloc/locks/IO; no non-finite; denormal flush; reset; re-prepare; bypass. (Per-sample `log10`/`pow` noted; revisit Phase 11 perf; not claiming 100x.) 
+
+Tests `expander` (transfer curve, above unaffected, below progressive not gated, range cap, attack/release stable no chatter, speech-like retains quiet syllables better than hard gate, validation, no-nonfinite, reset, bypass, re-prepare, zero-length). **5/5 CTest passed.** 

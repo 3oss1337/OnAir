@@ -8,9 +8,9 @@ namespace radiomic
 
 namespace
 {
-// Read elapsed microseconds between two hi-res ms timestamps. Real-time safe:
-// no allocation, no blocking. `juce::Time::getMillisecondCounterHiRes` reads
-// the system clock only.
+
+
+
 [[nodiscard]] inline long long elapsedMicros(double startMs, double endMs) noexcept
 {
     const double d = (endMs - startMs) * 1000.0;
@@ -18,7 +18,7 @@ namespace
         return 0;
     return static_cast<long long>(d);
 }
-} // namespace
+} 
 
 PassThroughConfig AudioEngine::snapshotConfig() const noexcept
 {
@@ -65,8 +65,8 @@ void AudioEngine::reset() noexcept
 
 void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device) noexcept
 {
-    // Not on the audio thread. Prepare state; NO allocation needed for
-    // Phase 1 (no scratch buffers). No DSP prepare yet (Phase 2+).
+    
+    
     double rate = 0.0;
     int block = 0;
     int numIn = 0;
@@ -97,13 +97,13 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device) noexcept
 void AudioEngine::audioDeviceStopped() noexcept
 {
     running_.store(false, std::memory_order_relaxed);
-    // Safe state; no deallocation of anything owned by us in callback.
+    
 }
 
 void AudioEngine::audioDeviceError(const juce::String&) noexcept
 {
-    // Can be called from any thread. Lock-free flag + counter; no logging to
-    // disk/stdout, no blocking, no allocation.
+    
+    
     deviceError_.store(true, std::memory_order_relaxed);
     audioDeviceErrorCount_.fetch_add(1, std::memory_order_relaxed);
 }
@@ -115,20 +115,20 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
                                                    int numSamples,
                                                    const juce::AudioIODeviceCallbackContext&) noexcept
 {
-    // ---- REAL-TIME CRITICAL PATH -----------------------------------------
-    // No allocation, no locks, no blocking, no I/O, no UI, no exceptions.
+    
+    
     const double startMs = juce::Time::getMillisecondCounterHiRes();
 
     callbackCount_.fetch_add(1, std::memory_order_relaxed);
 
-    // Handle zero-length + variable-length blocks safely. numSamples < 0
-    // should never occur; guard anyway. Negative -> treat as 0.
+    
+    
     const int n = numSamples > 0 ? numSamples : 0;
 
     lastNumSamples_.store(n, std::memory_order_relaxed);
 
-    // Safe bypass/failure path: renderMonoPassThrough never throws, always
-    // clears outputs, guards non-finite, and emits silence when not monitoring.
+    
+    
     const PassThroughConfig cfg = snapshotConfig();
 
     const BlockMeterResult m = renderMonoPassThrough(inputChannelData,
@@ -138,7 +138,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
                                                      n,
                                                      cfg);
 
-    // Lock-free metering publication.
+    
     if (m.count > 0)
     {
         const float invCount = 1.0f / static_cast<float>(m.count);
@@ -149,21 +149,21 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
         metering_.output.publishPeak(m.outPeak);
         metering_.output.publishRms(outRms);
     }
-    // For zero-length blocks, leave previous meter snapshot unchanged
-    // (avoids flicker); outputs already cleared for n==0 by renderer.
+    
+    
 
     const double endMs = juce::Time::getMillisecondCounterHiRes();
     const long long durUs = elapsedMicros(startMs, endMs);
     lastCallbackDurationUsMicros_.store(durUs, std::memory_order_relaxed);
 
-    // Track worst-case (CAS loop on atomic<long long>; lock-free, no alloc).
+    
     long long prevMax = maxCallbackDurationUsMicros_.load(std::memory_order_relaxed);
     while (durUs > prevMax
            && !maxCallbackDurationUsMicros_.compare_exchange_weak(prevMax, durUs, std::memory_order_relaxed))
     {
-        // retry with updated prevMax
+        
     }
-    // ---- END REAL-TIME CRITICAL PATH -------------------------------------
+    
 }
 
-} // namespace radiomic
+} 

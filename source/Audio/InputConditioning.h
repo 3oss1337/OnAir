@@ -1,8 +1,8 @@
-// Phase 1 — Input conditioning (architecture §4: "channel selection, mono
-// conversion, finite-value guard").
-//
-// Real-time safe: noexcept, no allocation, no locks, no I/O, no exceptions.
-// Kept independent of any DSP module and of JUCE so it is trivially testable.
+
+
+
+
+
 
 #pragma once
 
@@ -11,27 +11,27 @@
 namespace radiomic
 {
 
-// Which physical input channel(s) feed the mono microphone path.
+
 struct InputSelection
 {
-    int inputChannel = 0;             // 0-based channel index; ignored if mixAllInputsToMono
-    bool mixAllInputsToMono = false;  // average all available channels
+    int inputChannel = 0;             
+    bool mixAllInputsToMono = false;  
 };
 
-// Map a non-finite sample (NaN / ±Inf) to silence. Real-time safe.
+
 [[nodiscard]] inline float toFinite(float x) noexcept
 {
     return std::isfinite(x) ? x : 0.0f;
 }
 
-// Extract one mono sample from `sampleIndex` across `numInputChannels`.
-//
-// - Null channel pointers (channels not opened) are treated as silence.
-// - `sampleIndex` outside [0, numSamples) is the caller's responsibility;
-//   this function only reads channel `sampleIndex`. Caller guarantees validity.
-// - Channel selection: `inputChannel` if in range, else fall back to channel 0.
-// - `mixAllInputsToMono`: average all non-null channels (equal weight).
-// - Finite-value guard applied to the result.
+
+
+
+
+
+
+
+
 [[nodiscard]] inline float extractMonoSample(const float* const* inputChannelData,
                                              int numInputChannels,
                                              int sampleIndex,
@@ -59,7 +59,7 @@ struct InputSelection
 
     int ch = sel.inputChannel;
     if (ch < 0 || ch >= numInputChannels)
-        ch = 0;  // safe fallback; never out-of-bounds
+        ch = 0;  
 
     const float* channel = inputChannelData[ch];
     if (channel == nullptr)
@@ -68,4 +68,4 @@ struct InputSelection
     return toFinite(channel[sampleIndex]);
 }
 
-} // namespace radiomic
+} 

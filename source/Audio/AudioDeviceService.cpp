@@ -26,22 +26,22 @@ namespace
     }
     return m.getCurrentDeviceTypeObject();
 }
-} // namespace
+} 
 
 AudioDeviceService::AudioDeviceService()
 {
     manager_.addChangeListener(this);
 
-    // Populate available backends WITHOUT auto-opening/auto-selecting a
-    // device. No loopback auto-selection. Failure is non-fatal here; explicit
-    // openAndStart() surfaces errors. (Phase 1; not on audio thread.)
-    // NOTE: ASIO is not enabled in this build (no ASIO SDK; JUCE_ASIO=0);
-    // on Windows, WASAPI Shared/Exclusive + DirectSound are exposed; macOS
-    // CoreAudio via JUCE. No silent fallback. (See implementation log.)
-    manager_.initialise(/*maxNumInputChannelsNeeded*/ 0,
-                        /*maxNumOutputChannelsNeeded*/ 0,
-                        /*savedState*/ nullptr,
-                        /*selectDefaultOnFailure*/ false);
+    
+    
+    
+    
+    
+    
+    manager_.initialise( 0,
+                         0,
+                         nullptr,
+                         false);
 }
 
 AudioDeviceService::~AudioDeviceService()
@@ -50,7 +50,7 @@ AudioDeviceService::~AudioDeviceService()
     close();
 }
 
-// ---------------------------------------------------------------------------
+
 std::vector<std::string> AudioDeviceService::getAvailableDeviceTypes()
 {
     std::vector<std::string> names;
@@ -69,7 +69,7 @@ std::vector<std::string> AudioDeviceService::getAvailableInputDevices(const std:
     if (auto* t = findType(manager_, typeName))
     {
         t->scanForDevices();
-        return toStdVector(t->getDeviceNames(/*wantInputNames*/ true));
+        return toStdVector(t->getDeviceNames( true));
     }
     return {};
 }
@@ -79,7 +79,7 @@ std::vector<std::string> AudioDeviceService::getAvailableOutputDevices(const std
     if (auto* t = findType(manager_, typeName))
     {
         t->scanForDevices();
-        return toStdVector(t->getDeviceNames(/*wantInputNames*/ false));
+        return toStdVector(t->getDeviceNames( false));
     }
     return {};
 }
@@ -131,15 +131,15 @@ bool AudioDeviceService::setCurrentDeviceType(const std::string& typeName)
             return true;
         }
     }
-    lastError_ = "Unknown device type: " + typeName;  // no silent fallback
+    lastError_ = "Unknown device type: " + typeName;  
     return false;
 }
 
-// ---------------------------------------------------------------------------
+
 bool AudioDeviceService::openAndStart(const DeviceSelection& selection,
                                       juce::AudioIODeviceCallback* callback)
 {
-    // Stop any current device safely before reconfiguring (architecture §9).
+    
     close();
     lastError_.clear();
 
@@ -168,10 +168,10 @@ bool AudioDeviceService::openAndStart(const DeviceSelection& selection,
         setup.outputChannels.setBit(selection.outputChannel, true);
     }
 
-    const juce::String err = manager_.setAudioDeviceSetup(setup, /*treatAsChosenDevice*/ true);
+    const juce::String err = manager_.setAudioDeviceSetup(setup,  true);
     if (err.isNotEmpty())
     {
-        lastError_ = err.toStdString();  // no silent fallback
+        lastError_ = err.toStdString();  
         return false;
     }
 
@@ -184,7 +184,7 @@ bool AudioDeviceService::openAndStart(const DeviceSelection& selection,
     if (callback != nullptr)
     {
         activeCallback_ = callback;
-        manager_.addAudioCallback(callback);  // starts callbacks
+        manager_.addAudioCallback(callback);  
     }
 
     lastError_.clear();
@@ -193,8 +193,8 @@ bool AudioDeviceService::openAndStart(const DeviceSelection& selection,
 
 void AudioDeviceService::stop()
 {
-    // Safe ordering: remove callback first (JUCE stops invoking + drains),
-    // then stop device. No deallocation of callback-owned state here.
+    
+    
     if (activeCallback_ != nullptr)
     {
         manager_.removeAudioCallback(activeCallback_);
@@ -224,10 +224,10 @@ void AudioDeviceService::addAudioCallback(juce::AudioIODeviceCallback* callback)
 
 void AudioDeviceService::removeAudioCallback(juce::AudioIODeviceCallback* callback)
 {
-    manager_.removeAudioCallback(callback);  // safe removal; JUCE stops callback first
+    manager_.removeAudioCallback(callback);  
 }
 
-// ---------------------------------------------------------------------------
+
 DeviceDiagnostics AudioDeviceService::diagnostics() const
 {
     DeviceDiagnostics d;
@@ -249,12 +249,12 @@ DeviceDiagnostics AudioDeviceService::diagnostics() const
     return d;
 }
 
-// ---------------------------------------------------------------------------
+
 void AudioDeviceService::changeListenerCallback(juce::ChangeBroadcaster*)
 {
-    // Message thread. Re-read current setup; do NOT auto-select loopback;
-    // disconnect leaves device stopped; no silent fallback. Engine re-prepare
-    // is driven via JUCE audio callbacks (audioDeviceAboutToStart/Stopped).
+    
+    
+    
     if (manager_.getCurrentAudioDevice() == nullptr)
         lastError_ = "Audio device changed/disconnected; no device currently open.";
 
@@ -262,4 +262,4 @@ void AudioDeviceService::changeListenerCallback(juce::ChangeBroadcaster*)
         deviceChangeHandler_();
 }
 
-} // namespace radiomic
+} 

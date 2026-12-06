@@ -1,6 +1,6 @@
-// Phase 1 — MeteringService (architecture §4): lock-free publication of
-// peak/RMS. Audio thread publishes via relaxed atomics; UI/diagnostics read
-// snapshots at modest rate (20-30 Hz). No allocation, no locks, no blocking.
+
+
+
 
 #pragma once
 
@@ -16,8 +16,8 @@ struct MeterSnapshot
     float rms = 0.0f;
 };
 
-// Single lock-free meter (peak + RMS). Trivially safe: one writer (audio),
-// any number of readers. `memory_order_relaxed` is sufficient for telemetry.
+
+
 class AtomicMeter
 {
 public:
@@ -60,4 +60,4 @@ public:
     }
 };
 
-} // namespace radiomic
+} 
