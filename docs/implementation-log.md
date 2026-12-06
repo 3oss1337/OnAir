@@ -554,3 +554,19 @@ tests `compressor`. **8/8 CTest.**
 tests `limiter`. **9/9 CTest.** 
 
 **Docs:** `docs/architecture.md` §5.8 + §14 say MVP sample-peak no lookahead; this matches; **not claiming true-peak.** 
+
+## Phase 9 — Presets and persistence
+
+`radiomic::presets::PresetService` (source/Presets). **Versioned preset save/load.** Canonical JSON. No code comments. 
+
+**`kPresetSchemaVersion=1`.** Preset `{schemaVersion, type:"radiomic-preset", name, state:<DspProcessor chain JSON>}`. Chain `schemaVersion`, order, globalBypass, six stages id/enabled/present + **all module params** + enable. `DspProcessor::saveState`. 
+
+**Includes every module parameter + enable.** Factory **`neutralPresetJson`** (all-default, all-enabled, full six-stage chain) + **`conservativeVoicePresetJson`** (safe voice: hpf80/12, expander -45/2/5/80/12, deesser6.5k/-30/4, comp -18/3/10/100/6/0, limiter -1/50; plan §16). `applyNeutralPreset`/`applyConservativeVoicePreset`. 
+
+**Validate + clamp; malformed/missing/out-of-range/unknown safe; no crash.** malformed rejected no change; unknown future fields ignored; **unknown future `schemaVersion` tolerated; migration-safe (older applied; current+migration path);** out-of-range clamped via `setParameter`; non-numeric ignored; unknown ids ignored; unknown stage indices ignored; missing `state` rejected; missing file safe. 
+
+**Disk outside audio.** `saveToFile`/`loadFromFile` (`juce::File`, `replaceWithText`, `loadFileAsString`) off audio; parse+clamp off audio; applies via `DspProcessor::loadState` **atomics; no audio block; does not block audio thread; no allocation in callback.** 
+
+**`DspProcessor::loadState`.** 
+
+tests `presets`. **10/10 CTest.** 
