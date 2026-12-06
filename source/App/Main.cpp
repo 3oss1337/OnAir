@@ -10,7 +10,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include "UI/Phase1Component.h"
+#include "UI/MainComponent.h"
 
 namespace
 {
@@ -26,7 +26,7 @@ public:
     {
         setUsingNativeTitleBar(true);
         
-        setContentOwned(new radiomic::Phase1Component(), true);
+        setContentOwned(new radiomic::MainComponent(), true);
         centreWithSize(760, 560);
         setResizable(true, true);
         setVisible(true);

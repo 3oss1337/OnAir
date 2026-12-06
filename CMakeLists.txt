@@ -65,7 +65,8 @@ target_sources(RadioMic PRIVATE
     source/DSP/Limiter.cpp
     source/Presets/PresetService.cpp
 
-    source/UI/Phase1Component.cpp)
+    source/UI/Phase1Component.cpp
+    source/UI/MainComponent.cpp)
 
 target_include_directories(RadioMic PRIVATE source)
 

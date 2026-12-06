@@ -101,10 +101,13 @@ public:
     
     void reset() noexcept;
 
-private:
-    PassThroughConfig snapshotConfig() const noexcept;
+public:
     [[nodiscard]] dsp::DspProcessor& dsp() noexcept { return dsp_; }
     [[nodiscard]] const dsp::DspProcessor& dsp() const noexcept { return dsp_; }
+    static constexpr int kMaxChunk = 512;
+
+private:
+    PassThroughConfig snapshotConfig() const noexcept;
 
     
     std::atomic<bool> monitoringEnabled_{false};  
@@ -118,7 +121,7 @@ private:
     
     MeteringService metering_;
 
-    static constexpr int kMaxChunk = 512;
+    
     std::array<float, kMaxChunk> monoScratch_{};
     dsp::DspProcessor dsp_;
 

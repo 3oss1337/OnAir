@@ -78,6 +78,8 @@ public:
     [[nodiscard]] virtual std::span<const parameters::ParameterDef> parameters() const noexcept { return {}; }
 
     
+    [[nodiscard]] virtual float gainReductionDb() const noexcept { return 0.0f; }
+
     [[nodiscard]] virtual float getParameter(ParameterId id, float fallback = 0.0f) const noexcept
     {
         (void) id;

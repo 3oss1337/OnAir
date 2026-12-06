@@ -570,3 +570,33 @@ tests `limiter`. **9/9 CTest.**
 **`DspProcessor::loadState`.** 
 
 tests `presets`. **10/10 CTest.** 
+
+## Phase 10 — User interface and integration
+
+`radiomic::MainComponent` (+ `ModulePanel`) `source/UI`. **Full UI on real six-stage chain.** No code comments. Build + 10/10. 
+
+**Standalone JUCE GUI app** (`RadioMic.exe`); `MainWindow` uses `MainComponent`. 
+
+**UI thread no DSP; no blocking audio.** `MainComponent` reads **lock-free** `AudioEngine` snapshots + `AudioDeviceService::diagnostics`; **`juce::Timer` ~25 Hz (20-30)**; param changes `DspProcessor::setParameter` atomics; preset `loadState` off-audio; no DSP on UI. 
+
+**Six clearly labeled modules** HPF/Expander/De-esser/EQ/Compressor/Limiter. **`ModulePanel`.** 
+
+**Per-module:** enable/bypass toggle, reset, **all parameters sliders** (from `DspModule::parameters()`; units; ranges; defaults; `setParameter`; validated; scroll + double-click reset + keyboard; **GR meter `gainReductionDb()`.** `DspModule::gainReductionDb`. 
+
+**Dynamics GR** expander/de-esser/compressor/limiter + (0 for filters). 
+
+**Audio device:** input device/channel + output selection; backend; buffer 32/64/128/256 (filtered + suggested 64); start/stop; no silent fallback; no auto loopback; **monitoring opt-in** + clearly selected output + **feedback warning**; no monitoring by default. 
+
+**Master:** output/monitor gain; **mute**; **global bypass**. 
+
+**Meters:** input + output peak + RMS. 
+
+**Presets:** combo + apply + **neutral** + **conservative voice** + **save/load** (`juce::FileChooser` `launchAsync`, disk off-audio; `PresetService`). 
+
+**Status/errors:** device, sample rate, block size, in/out ch, callbacks, errors, callback µs, monitoring/muted; no-device actionable; device-change/disconnect communicated (P1 service). 
+
+**Safe shutdown** `stopTimer`,`stopAudio`,`close`,`removeAudioCallback`. 
+
+**Build + 10/10.** (UI not auto-verified headless; hardware manual.) 
+
+NOTE: `Phase1Component` retained but app uses `MainComponent`. 
