@@ -287,3 +287,18 @@ feedback):
 - ASIO not enabled (no SDK); WASAPI availability driver-dependent; no silent
   fallback; macOS not verified. 
 - **Push reconciliation still pending** (Phase 0). Local commits only.
+
+---
+
+## Git push (force, user-approved)
+
+- User explicitly approved **force-push**. README replaced with a proper
+  project README (features, not a requirements dump). 
+- `git push -f origin main` ? **forced update**; remote `main` now =
+  local `main`. Remote `Initial commit` `f605877` **was discarded**
+  (user instruction; destructive action explicitly authorized). No secret
+  stored/printed; `GIT_ASKPASS` used. 
+- `github.com/3oss1337/RadioMic` receiving pushes; **no silent fallback**;
+  no secrets in repo. 
+- Earlier "push pending/not forcing" notes above reflect state before this
+  approval; superseded.
