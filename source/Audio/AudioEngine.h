@@ -124,6 +124,7 @@ private:
     
     std::array<float, kMaxChunk> monoScratch_{};
     dsp::DspProcessor dsp_;
+    bool emitting_ = false;
 
     
     std::atomic<bool> running_{false};

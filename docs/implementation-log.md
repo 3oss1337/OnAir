@@ -618,3 +618,14 @@ Build + all tests. **No hardware/RT/listening verified headless; no universal CP
 **Limitations documented:** no true-peak (sample-peak no-lookahead); no oversampling/linear-phase/FFT; no virtual-mic/plugin output; ASIO not enabled; macOS not verified; headless no hardware; `xrunCount` not faked; **no 100x/measured claim** (user dropped; min-CPU + RT + no-drop goal; measured offline only). 
 
 **Docs updated; README; `docs/implementation-log.md`; release checklist. Reproducible build.** 
+
+## Post-handover hardening pass (approved recommendation)
+
+Read-only audit first (no edits), then approved fixes. Build + 12/12. No code comments.
+
+1. AudioEngine callback: removed duplicate input extraction (`dryMono` dead). DSP is skipped entirely when not emitting (monitoring off or muted) - saves CPU in default state; chain `reset()` on monitor re-enable (clean start, no stale state / click). Chunked <=kMaxChunk unchanged; no allocation.
+2. Latency: `AudioDeviceService::diagnostics` now exposes input/output/round-trip latency (driver-reported samples converted to ms at active rate). UI shows buffer duration ms + latency in/out/total. Honest: driver-reported, not end-to-end measured.
+3. UI: layout rewritten (the old resized() placed controls with duplicated/overlapping bounds). New: monitor status banner (MONITORING OFF / MUTED / ON), device column, meters, presets, and a scrollable viewport holding the six module panels (prevents clipped sliders at small window sizes). Added input-channel selector. File dialogs unchanged (async). Not visually verified in this headless environment - manual check required.
+4. Re-measured offline benchmark after 1 (Release, same machine; offline render, NOT hardware): 32/64/128/256 -> avg 7.5/14.5/29.6/56.1 us; avg headroom ~88-95x vs buffer deadline. Worst-case spikes (139-193 us) are scheduler noise on a non-RT thread. No universal CPU% claim.
+
+Not changed in this pass (still open): ASIO (no SDK), virtual microphone output (needs driver; deferred), true-peak limiting (not required; sample-peak documented), macOS verification (environment), ParameterStore integration, unused Phase1Component.

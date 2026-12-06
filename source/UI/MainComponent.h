@@ -22,6 +22,7 @@ public:
 
     void setGainReductionDb(float db);
     void refreshFromChain();
+    [[nodiscard]] int preferredHeight() const noexcept;
 
     dsp::DspProcessor::Stage stage() const noexcept { return stage_; }
 
@@ -32,7 +33,7 @@ private:
     dsp::DspProcessor::Stage stage_;
     juce::String title_;
 
-    juce::ToggleButton enableButton_{"Bypass-safe enable"};
+    juce::ToggleButton enableButton_{"Enabled"};
     juce::TextButton resetButton_{"Reset"};
     juce::Label titleLabel_;
     juce::Label grLabel_;
@@ -62,9 +63,11 @@ public:
 private:
     void timerCallback() override;
     void refreshDevices();
+    void refreshChannelList();
     void startAudio();
     void stopAudio();
     void applyControls();
+    void updateMonitorBanner();
     void populateChain();
     void refreshModules();
     void applyPresetJson(const juce::String& json);
@@ -76,7 +79,8 @@ private:
     AudioEngine engine_;
     presets::PresetService presetService_;
 
-    juce::ComboBox typeBox_, inputBox_, outputBox_, bufferBox_;
+    juce::Label monitorBanner_;
+    juce::ComboBox typeBox_, inputBox_, outputBox_, inputChannelBox_, bufferBox_;
     juce::ToggleButton monitoringButton_{"Monitor output (opt-in)"};
     juce::ToggleButton muteButton_{"Master mute"};
     juce::ToggleButton bypassButton_{"Global bypass"};
@@ -94,6 +98,8 @@ private:
     juce::TextButton neutralButton_{"Neutral"};
     juce::TextButton voiceButton_{"Conservative voice"};
 
+    juce::Component modulesContainer_;
+    juce::Viewport modulesViewport_;
     std::vector<std::unique_ptr<ModulePanel>> modules_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

@@ -244,6 +244,14 @@ DeviceDiagnostics AudioDeviceService::diagnostics() const
         d.numOutputChannels = outBits;
         d.inputConnected = inBits > 0;
         d.outputConnected = outBits > 0;
+        d.inputLatencySamples = dev->getInputLatencyInSamples();
+        d.outputLatencySamples = dev->getOutputLatencyInSamples();
+        if (d.sampleRate > 0.0)
+        {
+            d.inputLatencyMs = 1000.0 * d.inputLatencySamples / d.sampleRate;
+            d.outputLatencyMs = 1000.0 * d.outputLatencySamples / d.sampleRate;
+            d.roundTripLatencyMs = d.inputLatencyMs + d.outputLatencyMs;
+        }
     }
     d.lastError = lastError_;
     return d;

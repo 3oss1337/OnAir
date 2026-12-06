@@ -46,6 +46,11 @@ struct DeviceDiagnostics
     int numOutputChannels = 0;
     bool inputConnected = false;
     bool outputConnected = false;
+    int inputLatencySamples = 0;
+    int outputLatencySamples = 0;
+    double inputLatencyMs = 0.0;
+    double outputLatencyMs = 0.0;
+    double roundTripLatencyMs = 0.0;
     std::string lastError;
 };
 

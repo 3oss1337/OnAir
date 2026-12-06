@@ -147,6 +147,10 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
     float outPeak = 0.0f;
     int count = 0;
 
+    if (emit && !emitting_)
+        dsp_.reset();
+    emitting_ = emit;
+
     int offset = 0;
     while (offset < n)
     {
@@ -155,20 +159,22 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
         for (int i = 0; i < m; ++i)
         {
             const float inMono = extractMonoSample(inputChannelData, inCh, offset + i, cfg.input);
-            monoScratch_[static_cast<std::size_t>(i)] = inMono;
+            if (emit)
+                monoScratch_[static_cast<std::size_t>(i)] = inMono;
             inPeak = std::max(inPeak, std::fabs(inMono));
             inSumSq += static_cast<double>(inMono) * static_cast<double>(inMono);
         }
 
-        dsp::AudioBlock block;
-        block.samples = monoScratch_.data();
-        block.numSamples = m;
-        dsp_.process(block);
+        if (emit)
+        {
+            dsp::AudioBlock block;
+            block.samples = monoScratch_.data();
+            block.numSamples = m;
+            dsp_.process(block);
+        }
 
         for (int i = 0; i < m; ++i)
         {
-            const float dryMono = extractMonoSample(inputChannelData, inCh, offset + i, cfg.input);
-            (void) dryMono;
             float y = 0.0f;
             if (emit)
             {
