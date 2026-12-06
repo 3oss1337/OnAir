@@ -285,3 +285,49 @@ target_compile_definitions(preset_tests PRIVATE
     JUCE_USE_CURL=0)
 
 add_test(NAME presets COMMAND preset_tests)
+
+add_executable(chain_tests
+    Tests/Integration/full_chain_test.cpp
+    source/DSP/DspProcessor.cpp
+    source/DSP/HighPassFilter.cpp
+    source/DSP/DownwardExpander.cpp
+    source/DSP/DeEsser.cpp
+    source/DSP/ParametricEQ.cpp
+    source/DSP/Compressor.cpp
+    source/DSP/Limiter.cpp)
+
+target_include_directories(chain_tests PRIVATE source)
+target_compile_features(chain_tests PRIVATE cxx_std_20)
+target_link_libraries(chain_tests PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+target_compile_definitions(chain_tests PRIVATE
+    JUCE_STANDALONE_APPLICATION=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+add_test(NAME full_chain COMMAND chain_tests)
+
+add_executable(benchmark
+    Tests/Integration/benchmark.cpp
+    source/DSP/DspProcessor.cpp
+    source/DSP/HighPassFilter.cpp
+    source/DSP/DownwardExpander.cpp
+    source/DSP/DeEsser.cpp
+    source/DSP/ParametricEQ.cpp
+    source/DSP/Compressor.cpp
+    source/DSP/Limiter.cpp)
+
+target_include_directories(benchmark PRIVATE source)
+target_compile_features(benchmark PRIVATE cxx_std_20)
+target_link_libraries(benchmark PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_lto_flags)
+target_compile_definitions(benchmark PRIVATE
+    JUCE_STANDALONE_APPLICATION=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+add_test(NAME benchmark COMMAND benchmark)

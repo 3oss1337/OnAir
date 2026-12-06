@@ -600,3 +600,21 @@ tests `presets`. **10/10 CTest.**
 **Build + 10/10.** (UI not auto-verified headless; hardware manual.) 
 
 NOTE: `Phase1Component` retained but app uses `MainComponent`. 
+
+## Phase 11 — Verification, performance, release readiness
+
+Build + all tests. **No hardware/RT/listening verified headless; no universal CPU; not claiming measured targets; no dropout claims; no code comments.** 
+
+**All tests pass.** Clean Release; **12/12 CTest.** `docs/release-checklist.md`. 
+
+**Integration `full_chain`** (Tests/Integration): full six-stage; generated silence/low-rumble/broadband-noise/sibilance/speech-like/transients/full-scale; **44.1/48/88.2/96 kHz**; **variable + zero-length + negative + huge blocks**; **re-prepare rate/block**; **reset**; output finite + limiter bounded; **module-bypass preserves signal**; **global bypass**; **long-duration soak** no NaN/Inf. 
+
+**Randomized** `std::mt19937`; 200 iters; **min/default/max valid param ranges** all six; **no NaN/Inf.** 
+
+**Perf `benchmark`** (offline Release render; `juce_recommended_lto_flags`; **not audio hardware**): full six-stage @48k **32/64/128/256**; records callbacks, avg + worst µs, deadline, headroom. **Honest: no repeatable-dropout/underrun/CPU claims; no universal CPU; record test machine/OS/backend/driver/interface/rate/block/duration; no zero-latency.** Callback **measured duration + max** in app diagnostics; **`xrunCount` reserved not faked.** 
+
+**RT audit** (`docs/release-checklist.md`): no alloc/dealloc; no mutex/blocking; no IO/logging/UI/exceptions; no unbounded work; bounded loops; `noexcept`; fixed preallocated storage (`kMaxChunk` `std::array`, sections); no per-sample redesign; `setParameter` only atomics; **no `setParameter` recompute race**; `setModule`/`prepare`/serialization off audio; `std::atomic`+seqlock; safe bypass; NaN/Inf; denormal; variable/zero/negative/null blocks; not assuming `numSamples<=maxBlock` (chunked). 
+
+**Limitations documented:** no true-peak (sample-peak no-lookahead); no oversampling/linear-phase/FFT; no virtual-mic/plugin output; ASIO not enabled; macOS not verified; headless no hardware; `xrunCount` not faked; **no 100x/measured claim** (user dropped; min-CPU + RT + no-drop goal; measured offline only). 
+
+**Docs updated; README; `docs/implementation-log.md`; release checklist. Reproducible build.** 
