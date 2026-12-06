@@ -75,6 +75,18 @@ or `cmake --preset windows-msvc; cmake --build --preset windows-msvc`.
 
 Output app: `build/.../OnAir.exe` (Windows) / `OnAir` (macOS).
 
+## Virtual microphone (optional)
+
+OnAir does not create a system microphone by itself - Windows only exposes a mic if a driver creates one. To use the processed voice in other apps (Discord, Zoom, OBS, browsers), install a virtual audio cable such as **VB-CABLE**:
+
+- Origin: **www.vb-cable.com** (VB-Audio). VB-CABLE is **donationware** - all participations are welcome.
+- Install it from the official site with administrator rights, then reboot. The package may be copied as-is, but it must not be bundled into another installer without the author's agreement, so OnAir does not ship it.
+- In OnAir: output = `CABLE In 16 Ch (VB-Audio Virtual Cable)` (older versions: `CABLE Input`), enable **Output to virtual mic**, **Monitor output**, and unmute.
+- In the other app: microphone = `CABLE Output (VB-Audio Virtual Cable)`.
+- To hear yourself while doing this: enable "Listen to this device" on the `CABLE Output` recording device.
+
+Use headphones to avoid feedback.
+
 ## Installer
 
 `installer/OnAir.iss` builds a per-user Windows installer with Inno Setup 6:
