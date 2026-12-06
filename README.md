@@ -35,8 +35,9 @@ the sequential plan is [`docs/plan.md`](docs/plan.md); progress is in
 - **Diagnostics** - backend, device, active sample rate, block size, channel
   counts, latency, callback count, last/worst callback duration, error counts.
 - **UI** - six clearly labeled module panels with sliders for every parameter,
-  per-module enable/bypass and reset, gain-reduction meters, preset selector,
-  save/load, neutral + conservative voice presets, device selectors.
+  per-module enable/bypass and reset, gain-reduction meters, **EQ response
+  curve**, preset browser with save/load/delete, neutral + conservative voice
+  presets, device selectors, **undo (Ctrl+Z)**.
 - **Presets** - versioned JSON state, validated and clamped on load;
   malformed/unknown fields are safe.
 - **Clean C++20 CMake build**, **pinned JUCE 9.0.6**, automated **CTest**
@@ -47,8 +48,11 @@ the sequential plan is [`docs/plan.md`](docs/plan.md); progress is in
 - **No virtual-microphone device** - other apps cannot select OnAir as a
   microphone without a separate virtual cable driver. See
   [`docs/virtual-microphone.md`](docs/virtual-microphone.md).
-- **Sample-peak limiter, no lookahead** - not true-peak limiting.
-- **No oversampling, linear-phase, convolution, or FFT** in the MVP.
+- **Limiter** - 4x-oversampled **true-peak estimation** with lookahead; it
+  is not certified ITU-R BS.1770 true-peak limiting. Lookahead adds latency,
+  reported in the diagnostics line.
+- **No linear-phase, convolution, or FFT processing** - by design, to keep
+  latency and CPU low.
 - **ASIO is not enabled** in this build (no ASIO SDK); WASAPI/DirectSound on
   Windows, CoreAudio on macOS (macOS build unverified).
 - Hardware audio verification and listening tests are manual steps.

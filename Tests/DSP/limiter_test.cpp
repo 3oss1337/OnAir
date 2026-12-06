@@ -23,7 +23,9 @@ void testDefaultsAndId()
     check(l.moduleId() == "limiter", "module id limiter");
     check(nearly(l.getParameter(radiomic::dsp::Limiter::kParamCeiling), -1.0f, 0.01f), "default ceiling -1 dBFS");
     check(nearly(l.getParameter(radiomic::dsp::Limiter::kParamRelease), 50.0f, 0.01f), "default release 50ms");
-    check(l.parameters().size() == 2, "2 params");
+    check(l.parameters().size() == 4, "4 params");
+    check(nearly(l.getParameter(radiomic::dsp::Limiter::kParamLookahead), 2.0f, 0.01f), "default lookahead 2ms");
+    check(l.isTruePeakEnabled(), "true peak default on");
     check(l.isEnabled(), "enabled");
 }
 
@@ -72,7 +74,8 @@ void testBelowCeilingUnaffected()
     radiomic::dsp::Limiter l; l.prepare({fs, 256, 1}); l.setParameter(radiomic::dsp::Limiter::kParamCeiling, ceilingDb); l.reset();
     int total = 4096; std::vector<float> tone(static_cast<size_t>(total)); for (int i = 0; i < total; ++i) tone[static_cast<size_t>(i)] = 0.3f * static_cast<float>(std::sin(kTwoPi * 440.0 * i / fs));
     std::vector<float> orig = tone; int pos = 0; while (pos < total) { int n = std::min(128, total - pos); radiomic::dsp::AudioBlock b; b.samples = tone.data() + pos; b.numSamples = n; l.process(b); pos += n; }
-    double err = 0; for (int i = total / 2; i < total; ++i) err += std::fabs(tone[static_cast<size_t>(i)] - orig[static_cast<size_t>(i)]); check(err < 1.0, "below ceiling ~unaffected");
+    const int latency = l.latencySamples();
+    double err = 0; for (int i = total / 2 + latency; i < total; ++i) err += std::fabs(tone[static_cast<size_t>(i)] - orig[static_cast<size_t>(i - latency)]); check(err < 1.0, "below ceiling ~unaffected (latency aligned)");
     check(maxAbs(tone, total / 4) < ceilingLin, "below ceiling");
     check(l.gainReductionDb() < 0.5f, "no significant GR below ceiling");
 }
@@ -132,6 +135,63 @@ void testValidationNoNonFiniteResetBypassReprepare()
 }
 } 
 
+void testLookaheadLatency()
+{
+    const double fs = 48000.0;
+    radiomic::dsp::Limiter l;
+    l.prepare({fs, 256, 1});
+    l.setParameter(radiomic::dsp::Limiter::kParamLookahead, 2.0f);
+    l.setParameter(radiomic::dsp::Limiter::kParamTruePeak, 0.0f);
+    l.setParameter(radiomic::dsp::Limiter::kParamCeiling, 0.0f);
+    check(l.latencySamples() == 96, "2ms lookahead @48k = 96 samples");
+
+    std::vector<float> impulse(512, 0.0f);
+    impulse[0] = 0.5f;
+    radiomic::dsp::AudioBlock b;
+    b.samples = impulse.data();
+    b.numSamples = 512;
+    l.process(b);
+
+    int peakIndex = 0;
+    for (int i = 0; i < 512; ++i)
+        if (std::fabs(impulse[static_cast<size_t>(i)]) > std::fabs(impulse[static_cast<size_t>(peakIndex)]))
+            peakIndex = i;
+    check(peakIndex == 96, "impulse delayed by lookahead samples");
+
+    l.setParameter(radiomic::dsp::Limiter::kParamLookahead, 0.0f);
+    l.prepare({fs, 256, 1});
+    check(l.latencySamples() == 0, "0 lookahead = 0 latency");
+    l.setParameter(radiomic::dsp::Limiter::kParamLookahead, 1e9f);
+    check(l.getParameter(radiomic::dsp::Limiter::kParamLookahead) <= 10.0f + 0.01f, "lookahead clamped to max");
+}
+
+void testTruePeakDetection()
+{
+    const double fs = 48000.0;
+    const float amp = 0.9f;
+    const int total = 4800;
+    std::vector<float> sig(static_cast<size_t>(total));
+    for (int i = 0; i < total; ++i)
+        sig[static_cast<size_t>(i)] = amp * static_cast<float>(std::sin(radiomic::dsp::Limiter::kPiD * 0.5 * i + radiomic::dsp::Limiter::kPiD * 0.25));
+
+    auto grFor = [&](bool truePeak) {
+        radiomic::dsp::Limiter l;
+        l.prepare({fs, 256, 1});
+        l.setParameter(radiomic::dsp::Limiter::kParamCeiling, -3.0f);
+        l.setParameter(radiomic::dsp::Limiter::kParamLookahead, 2.0f);
+        l.setParameter(radiomic::dsp::Limiter::kParamTruePeak, truePeak ? 1.0f : 0.0f);
+        l.reset();
+        std::vector<float> buf = sig;
+        int pos = 0;
+        while (pos < total) { int n = std::min(256, total - pos); radiomic::dsp::AudioBlock b; b.samples = buf.data() + pos; b.numSamples = n; l.process(b); pos += n; }
+        return l.gainReductionDb();
+    };
+
+    const float tpOn = grFor(true);
+    const float tpOff = grFor(false);
+    check(tpOn > tpOff + 0.5f, "true-peak detection reduces more than sample-peak for inter-sample overs");
+}
+
 int main()
 {
     testDefaultsAndId();
@@ -140,6 +200,8 @@ int main()
     testRecoveryAfterTransient();
     testTelemetry();
     testValidationNoNonFiniteResetBypassReprepare();
+    testLookaheadLatency();
+    testTruePeakDetection();
     if (g_failures == 0) { std::fprintf(stdout, "LIMITER TESTS PASSED (%d checks)\n", g_checks); return 0; }
     std::fprintf(stderr, "LIMITER TESTS FAILED: %d/%d\n", g_failures, g_checks); return 1;
 }

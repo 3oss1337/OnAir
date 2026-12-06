@@ -52,6 +52,8 @@ public:
     [[nodiscard]] float clampFrequency(float hz) const noexcept;
     [[nodiscard]] float safeMaxFrequencyHz() const noexcept;
 
+    [[nodiscard]] float magnitudeResponseDb(double freqHz) const noexcept;
+
     [[nodiscard]] static BiquadCoeffs designLowShelf(double sampleRate, double freq, double gainDb, double q) noexcept;
     [[nodiscard]] static BiquadCoeffs designHighShelf(double sampleRate, double freq, double gainDb, double q) noexcept;
     [[nodiscard]] static BiquadCoeffs designPeaking(double sampleRate, double freq, double gainDb, double q) noexcept;

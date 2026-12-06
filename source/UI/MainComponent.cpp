@@ -41,10 +41,10 @@ ModulePanel::ModulePanel(dsp::DspProcessor& chain, dsp::DspProcessor::Stage stag
 
     addAndMakeVisible(enableButton_);
     enableButton_.setToggleState(chain_.isStageEnabled(stage_), juce::dontSendNotification);
-    enableButton_.onClick = [this] { chain_.setStageEnabled(stage_, enableButton_.getToggleState()); };
+    enableButton_.onClick = [this] { if (beforeChange) beforeChange(); chain_.setStageEnabled(stage_, enableButton_.getToggleState()); };
 
     addAndMakeVisible(resetButton_);
-    resetButton_.onClick = [this] { if (auto* m = chain_.module(stage_)) { m->reset(); refreshFromChain(); } };
+    resetButton_.onClick = [this] { if (beforeChange) beforeChange(); if (auto* m = chain_.module(stage_)) { m->reset(); refreshFromChain(); } };
 
     addAndMakeVisible(grLabel_);
     grLabel_.setJustificationType(juce::Justification::centredRight);
@@ -76,7 +76,8 @@ void ModulePanel::buildControls()
 
         std::string id = def.id;
         auto* slider = pc.slider.get();
-        pc.slider->onValueChange = [this, id, slider] { chain_.setParameter(stage_, id, static_cast<float>(slider->getValue())); };
+        pc.slider->onDragStart = [this] { if (beforeChange) beforeChange(); };
+        pc.slider->onValueChange = [this, id, slider] { chain_.setParameter(stage_, id, static_cast<float>(slider->getValue())); repaint(); };
 
         pc.label = std::make_unique<juce::Label>();
         pc.label->setText(juce::String(def.name) + (def.unit.empty() ? "" : (" (" + juce::String(def.unit) + ")")), juce::dontSendNotification);
@@ -105,13 +106,47 @@ void ModulePanel::setGainReductionDb(float db)
 
 int ModulePanel::preferredHeight() const noexcept
 {
-    return 12 + 24 + 4 + static_cast<int>(params_.size()) * (kParamRowH + 2);
+    const int curve = stage_ == dsp::DspProcessor::Stage::EQ ? 110 : 0;
+    return 12 + 24 + 4 + static_cast<int>(params_.size()) * (kParamRowH + 2) + curve;
 }
 
 void ModulePanel::paint(juce::Graphics& g)
 {
     g.setColour(findColour(juce::ResizableWindow::backgroundColourId).contrasting(0.06f));
     g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 4.0f);
+
+    if (stage_ != dsp::DspProcessor::Stage::EQ || curveArea_.isEmpty())
+        return;
+
+    const auto* eq = dynamic_cast<const dsp::ParametricEQ*>(chain_.module(stage_));
+    if (eq == nullptr)
+        return;
+
+    auto area = curveArea_.toFloat();
+    g.setColour(findColour(juce::ResizableWindow::backgroundColourId).contrasting(0.12f));
+    g.fillRoundedRectangle(area, 3.0f);
+
+    g.setColour(findColour(juce::ResizableWindow::backgroundColourId).contrasting(0.25f));
+    for (double f : {100.0, 1000.0, 10000.0})
+    {
+        const float x = area.getX() + area.getWidth() * static_cast<float>(std::log10(f / 20.0) / std::log10(1000.0));
+        g.drawVerticalLine(static_cast<int>(x), area.getY() + 2.0f, area.getBottom() - 2.0f);
+    }
+    g.drawHorizontalLine(static_cast<int>(area.getCentreY()), area.getX() + 2.0f, area.getRight() - 2.0f);
+
+    juce::Path curve;
+    bool started = false;
+    for (int px = 0; px < static_cast<int>(area.getWidth()); ++px)
+    {
+        const double f = 20.0 * std::pow(1000.0, px / double(std::max(1.0, area.getWidth() - 1.0)));
+        const double db = std::clamp(static_cast<double>(eq->magnitudeResponseDb(f)), -24.0, 24.0);
+        const float y = area.getCentreY() - static_cast<float>(db / 24.0) * (area.getHeight() * 0.5f - 3.0f);
+        const juce::Point<float> pt(area.getX() + static_cast<float>(px), y);
+        if (!started) { curve.startNewSubPath(pt); started = true; }
+        else curve.lineTo(pt);
+    }
+    g.setColour(juce::Colours::lightgreen);
+    g.strokePath(curve, juce::PathStrokeType(1.5f));
 }
 
 void ModulePanel::resized()
@@ -130,11 +165,13 @@ void ModulePanel::resized()
         pc.slider->setBounds(row);
         r.removeFromTop(2);
     }
+    curveArea_ = stage_ == dsp::DspProcessor::Stage::EQ ? r.reduced(2) : juce::Rectangle<int>();
 }
 
 MainComponent::MainComponent()
 {
     setOpaque(true);
+    setWantsKeyboardFocus(true);
     populateChain();
 
     addAndMakeVisible(monitorBanner_);
@@ -188,20 +225,32 @@ MainComponent::MainComponent()
     outputMeterLabel_.setText("Output: -inf dB", juce::dontSendNotification);
     statusLabel_.setText("Status: idle", juce::dontSendNotification);
 
-    addAndMakeVisible(presetBox_); addAndMakeVisible(applyPresetButton_); addAndMakeVisible(savePresetButton_); addAndMakeVisible(loadPresetButton_); addAndMakeVisible(neutralButton_); addAndMakeVisible(voiceButton_);
+    addAndMakeVisible(presetBox_); addAndMakeVisible(applyPresetButton_); addAndMakeVisible(savePresetButton_); addAndMakeVisible(loadPresetButton_); addAndMakeVisible(deletePresetButton_); addAndMakeVisible(neutralButton_); addAndMakeVisible(voiceButton_);
     applyPresetButton_.onClick = [this]
     {
+        pushUndo();
         const int sel = presetBox_.getSelectedId();
         if (sel == 1) applyPresetJson(presets::PresetService::neutralPresetJson());
         else if (sel == 2) applyPresetJson(presets::PresetService::conservativeVoicePresetJson());
+        else if (sel > 2 && sel - 3 < static_cast<int>(savedPresets_.size()))
+            if (presetService_.loadFromFile(engine_.dsp(), savedPresets_[static_cast<size_t>(sel - 3)])) refreshModules();
     };
-    neutralButton_.onClick = [this] { applyPresetJson(presets::PresetService::neutralPresetJson()); };
-    voiceButton_.onClick = [this] { applyPresetJson(presets::PresetService::conservativeVoicePresetJson()); };
+    neutralButton_.onClick = [this] { pushUndo(); applyPresetJson(presets::PresetService::neutralPresetJson()); };
+    voiceButton_.onClick = [this] { pushUndo(); applyPresetJson(presets::PresetService::conservativeVoicePresetJson()); };
+    deletePresetButton_.onClick = [this]
+    {
+        const int sel = presetBox_.getSelectedId();
+        if (sel > 2 && sel - 3 < static_cast<int>(savedPresets_.size()))
+        {
+            savedPresets_[static_cast<size_t>(sel - 3)].deleteFile();
+            refreshPresetList();
+        }
+    };
     savePresetButton_.onClick = [this]
     {
         auto fc = std::make_shared<juce::FileChooser>("Save preset", juce::File(), "*.json");
         fc->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
-                        [this, fc](const juce::FileChooser& f) { presetService_.saveToFile("User", engine_.dsp(), f.getResult()); });
+                        [this, fc](const juce::FileChooser& f) { if (presetService_.saveToFile("User", engine_.dsp(), f.getResult())) refreshPresetList(); });
     };
     loadPresetButton_.onClick = [this]
     {
@@ -262,6 +311,7 @@ void MainComponent::refreshModules()
     for (int s = 0; s < dsp::DspProcessor::kNumStages; ++s)
     {
         auto panel = std::make_unique<ModulePanel>(engine_.dsp(), static_cast<dsp::DspProcessor::Stage>(s), kStageNames[s]);
+        panel->beforeChange = [this] { pushUndo(); };
         modulesContainer_.addAndMakeVisible(*panel);
         modules_.push_back(std::move(panel));
     }
@@ -272,12 +322,54 @@ void MainComponent::refreshModules()
     resized();
 }
 
+juce::File MainComponent::presetDirectory()
+{
+    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("OnAir").getChildFile("Presets");
+    dir.createDirectory();
+    return dir;
+}
+
 void MainComponent::refreshPresetList()
 {
+    const int previous = presetBox_.getSelectedId();
     presetBox_.clear(juce::dontSendNotification);
     presetBox_.addItem("Neutral", 1);
     presetBox_.addItem("Conservative voice", 2);
-    presetBox_.setSelectedId(1, juce::dontSendNotification);
+    savedPresets_.clear();
+    int id = 3;
+    for (const auto& file : presetDirectory().findChildFiles(juce::File::findFiles, false, "*.json"))
+    {
+        savedPresets_.push_back(file);
+        presetBox_.addItem(file.getFileNameWithoutExtension(), id++);
+    }
+    presetBox_.setSelectedId(previous > 0 && previous <= presetBox_.getNumItems() ? previous : 1, juce::dontSendNotification);
+}
+
+void MainComponent::pushUndo()
+{
+    undoStack_.push_back(engine_.dsp().saveState());
+    if (undoStack_.size() > 50)
+        undoStack_.erase(undoStack_.begin());
+}
+
+void MainComponent::undo()
+{
+    if (undoStack_.empty())
+        return;
+    const juce::String state = undoStack_.back();
+    undoStack_.pop_back();
+    if (engine_.dsp().loadState(state))
+        refreshModules();
+}
+
+bool MainComponent::keyPressed(const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress(static_cast<int>('z'), juce::ModifierKeys::ctrlModifier, 0))
+    {
+        undo();
+        return true;
+    }
+    return false;
 }
 
 void MainComponent::applyPresetJson(const juce::String& json)
@@ -431,6 +523,7 @@ void MainComponent::timerCallback()
     diag << "  latency in/out/total=" << juce::String(svc.inputLatencyMs, 2) << "/" << juce::String(svc.outputLatencyMs, 2) << "/" << juce::String(svc.roundTripLatencyMs, 2) << " ms";
     diag << "  cb=" << juce::String(d.callbackCount) << "  err=" << juce::String(d.audioDeviceErrorCount);
     diag << "  us=" << juce::String(d.lastCallbackDurationUs, 1) << "/" << juce::String(d.maxCallbackDurationUs, 1);
+    diag << "  dspLatency=" << juce::String(d.dspLatencySamples) << " samples";
     diag << "  monitoring=" << (engine_.isMonitoringEnabled() ? "on" : "off") << "  muted=" << (engine_.isMasterMute() ? "yes" : "no");
     if (!svc.lastError.empty()) diag << "\nerror: " << svc.lastError;
     diagLabel_.setText(diag, juce::dontSendNotification);

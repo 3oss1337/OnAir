@@ -62,6 +62,7 @@ public:
     void reset() noexcept;
     [[nodiscard]] bool isPrepared() const noexcept { return prepared_; }
     [[nodiscard]] ProcessSpec processSpec() const noexcept { return spec_; }
+    [[nodiscard]] int latencySamples() const noexcept;
 
     
     

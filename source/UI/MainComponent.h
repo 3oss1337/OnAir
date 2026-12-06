@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -23,6 +24,7 @@ public:
     void setGainReductionDb(float db);
     void refreshFromChain();
     [[nodiscard]] int preferredHeight() const noexcept;
+    std::function<void()> beforeChange;
 
     dsp::DspProcessor::Stage stage() const noexcept { return stage_; }
 
@@ -47,6 +49,7 @@ private:
         std::unique_ptr<juce::Label> label;
     };
     std::vector<ParamControl> params_;
+    juce::Rectangle<int> curveArea_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ModulePanel)
 };
@@ -59,9 +62,13 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
 
 private:
     void timerCallback() override;
+    void pushUndo();
+    void undo();
+    static juce::File presetDirectory();
     void refreshDevices();
     void refreshChannelList();
     void startAudio();
@@ -98,8 +105,11 @@ private:
     juce::TextButton applyPresetButton_{"Apply"};
     juce::TextButton savePresetButton_{"Save..."};
     juce::TextButton loadPresetButton_{"Load..."};
+    juce::TextButton deletePresetButton_{"Delete"};
     juce::TextButton neutralButton_{"Neutral"};
     juce::TextButton voiceButton_{"Conservative voice"};
+    std::vector<juce::File> savedPresets_;
+    std::vector<juce::String> undoStack_;
 
     juce::Component modulesContainer_;
     juce::Viewport modulesViewport_;

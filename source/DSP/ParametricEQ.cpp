@@ -1,6 +1,7 @@
 #include "ParametricEQ.h"
 
 #include <cmath>
+#include <complex>
 #include <cstring>
 
 namespace radiomic::dsp
@@ -96,6 +97,30 @@ ParametricEQ::BiquadCoeffs ParametricEQ::designPeaking(double sampleRate, double
     c.b0 = static_cast<float>(b0 * inv); c.b1 = static_cast<float>(b1 * inv); c.b2 = static_cast<float>(b2 * inv); c.a1 = static_cast<float>(a1 * inv); c.a2 = static_cast<float>(a2 * inv);
     if (!std::isfinite(c.b0)) c.b0 = 1.0f; if (!std::isfinite(c.b1)) c.b1 = 0.0f; if (!std::isfinite(c.b2)) c.b2 = 0.0f; if (!std::isfinite(c.a1)) c.a1 = 0.0f; if (!std::isfinite(c.a2)) c.a2 = 0.0f;
     return c;
+}
+
+float ParametricEQ::magnitudeResponseDb(double freqHz) const noexcept
+{
+    const double fs = sampleRate_ > 0.0 ? sampleRate_ : 48000.0;
+    if (!std::isfinite(freqHz) || freqHz <= 0.0)
+        return 0.0f;
+    const double w = 2.0 * kPi * freqHz / fs;
+    const std::complex<double> z1 = std::polar(1.0, -w);
+    const std::complex<double> z2 = z1 * z1;
+
+    double mag = 1.0;
+    for (const auto& band : bands_)
+    {
+        const auto& c = band.target;
+        const std::complex<double> num = static_cast<double>(c.b0) + static_cast<double>(c.b1) * z1 + static_cast<double>(c.b2) * z2;
+        const std::complex<double> den = 1.0 + static_cast<double>(c.a1) * z1 + static_cast<double>(c.a2) * z2;
+        const double denAbs = std::abs(den);
+        if (denAbs > 1e-12)
+            mag *= std::abs(num) / denAbs;
+    }
+    if (!std::isfinite(mag) || mag < 1e-9)
+        mag = 1e-9;
+    return static_cast<float>(20.0 * std::log10(mag));
 }
 
 void ParametricEQ::recomputeTargets() noexcept

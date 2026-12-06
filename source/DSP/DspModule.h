@@ -80,6 +80,8 @@ public:
     
     [[nodiscard]] virtual float gainReductionDb() const noexcept { return 0.0f; }
 
+    [[nodiscard]] virtual int latencySamples() const noexcept { return 0; }
+
     [[nodiscard]] virtual float getParameter(ParameterId id, float fallback = 0.0f) const noexcept
     {
         (void) id;

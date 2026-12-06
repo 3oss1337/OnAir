@@ -45,6 +45,7 @@ AudioDiagnostics AudioEngine::diagnostics() const noexcept
     d.xrunCount = xrunCount_.load(std::memory_order_relaxed);
     d.audioDeviceErrorCount = audioDeviceErrorCount_.load(std::memory_order_relaxed);
     d.lastNumSamples = lastNumSamples_.load(std::memory_order_relaxed);
+    d.dspLatencySamples = dspLatencySamples_.load(std::memory_order_relaxed);
     d.lastCallbackDurationUs = static_cast<double>(lastCallbackDurationUsMicros_.load(std::memory_order_relaxed));
     d.maxCallbackDurationUs = static_cast<double>(maxCallbackDurationUsMicros_.load(std::memory_order_relaxed));
     return d;
@@ -95,6 +96,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device) noexcept
     dspSpec.numChannels = 1;
     dsp_.prepare(dspSpec);
     dsp_.setGlobalBypass(globalBypass_.load(std::memory_order_relaxed));
+    dspLatencySamples_.store(dsp_.latencySamples(), std::memory_order_relaxed);
 
     running_.store(true, std::memory_order_relaxed);
 }

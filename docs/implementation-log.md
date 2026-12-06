@@ -647,3 +647,18 @@ GitHub repository rename is not possible from this environment (no gh CLI; API n
 ## Local VB-CABLE install (user request)
 
 Downloaded official `VBCABLE_Driver_Pack46.zip` from download.vb-audio.com (SHA-256 BC44E8974191A5A2427D6C979E2DAB08DBB09925F3F435DFA2F0BA3E45B6EB90, 1,324,680 bytes) to `C:\Users\Admin\Downloads`, extracted, and ran the signed `VBCABLE_Setup_x64.exe -i` elevated (exit 0). Endpoints now present: `CABLE In 16 Ch (VB-Audio Virtual Cable)` (playback), `CABLE Output (VB-Audio Virtual Cable)` (recording). VB-Audio readme says a reboot is required to finalize; not rebooted. Not committed/bundled (license: no integration into another installer without agreement). README suggests it with origin + donationware note.
+
+## Fix-all pass over reported limitations
+
+Implemented (build + 13/13 CTest):
+1. Limiter: 4x true-peak estimation (two cascaded 15-tap windowed-sinc half-band interpolators, fixed arrays, no allocation) + lookahead delay line with sliding-minimum window (monotonic deque, fixed arrays) + release smoothing. New params `limiter.lookahead` [0,10] ms default 2 and `limiter.truePeak` default on. Latency reported: `DspModule::latencySamples`, `DspProcessor::latencySamples`, `AudioEngine` diagnostics `dspLatencySamples`, UI display. Final hard clamp still guarantees the ceiling. This deliberately overrides the earlier MVP "no lookahead / no oversampling" rule at the user's request.
+2. UI: EQ magnitude-response curve drawn from `ParametricEQ::magnitudeResponseDb` (log frequency 20 Hz-20 kHz, +/-24 dB), repainted on parameter changes.
+3. Preset browser: saved presets from Documents/OnAir/Presets listed with factory presets, apply, delete, refresh after save.
+4. Undo: snapshot stack (Ctrl+Z) capturing chain state before slider drags, toggles, resets, and preset changes (max 50).
+
+Not changed, with reasons:
+- Listening validation: needs human ears + hardware; impossible in this environment.
+- Linear-phase/FFT/convolution: rejected by default; contradicts the low-latency and low-CPU priorities (architecture section 14). Would need explicit insistence and a latency budget.
+- Mono internally: by design for a mono microphone; stereo would be a separate feature.
+- Detector models: existing peak/RMS envelope followers are appropriate; a psychoacoustic model has no demonstrated requirement.
+- De-esser split-band phase interaction: inherent to time-varying split-band gain; the complement keeps the sum exact. A wideband mode would be a different design, not a fix.

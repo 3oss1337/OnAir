@@ -24,6 +24,14 @@ void DspProcessor::prepare(const ProcessSpec& spec)
     prepared_ = true;
 }
 
+int DspProcessor::latencySamples() const noexcept
+{
+    int total = 0;
+    for (const auto& stage : stages_)
+        if (stage) total += stage->latencySamples();
+    return total;
+}
+
 void DspProcessor::reset() noexcept
 {
     for (auto& stage : stages_)

@@ -43,7 +43,8 @@ struct AudioDiagnostics
     long long audioDeviceErrorCount = 0;
     double lastCallbackDurationUs = 0.0;  
     double maxCallbackDurationUs = 0.0;   
-    int lastNumSamples = 0;           
+    int lastNumSamples = 0;
+    int dspLatencySamples = 0;           
 };
 
 
@@ -133,6 +134,7 @@ private:
     std::atomic<long long> xrunCount_{0};
     std::atomic<long long> audioDeviceErrorCount_{0};
     std::atomic<int> lastNumSamples_{0};
+    std::atomic<int> dspLatencySamples_{0};
 
     
     std::atomic<long long> lastCallbackDurationUsMicros_{0};
