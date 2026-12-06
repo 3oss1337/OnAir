@@ -323,7 +323,21 @@ void testParameterDef()
     check(d.clamp(std::numeric_limits<float>::quiet_NaN())==0.5f, "NaN->default");
     check(d.isValid(0.5f) && !d.isValid(1.5f), "isValid");
 }
-} 
+
+void testChainSerialization()
+{
+    namespace d = radiomic::dsp;
+    d::DspProcessor p; p.prepare({48000.0, 64, 1});
+    check(d::DspProcessor::kNumStages == 6, "chain stages");
+    juce::String json = p.saveState();
+    check(json.contains("schemaVersion"), "schemaVersion");
+    check(json.contains("stages"), "stages");
+    check(json.contains("processingOrder"), "order recorded");
+    d::DspProcessor q; q.prepare({48000.0, 64, 1});
+    check(q.loadState(json), "loadState");
+    check(!q.loadState("{bad json"), "malformed safe");
+}
+}
 
 int main()
 {
@@ -335,7 +349,7 @@ int main()
     testParameterStore();
     testParameterSerialization();
     testParameterDef();
-
+    testChainSerialization();
     if (g_failures == 0) { std::fprintf(stdout, "DSP FRAMEWORK TESTS PASSED (%d checks)\n", g_checks); return 0; }
     std::fprintf(stderr, "DSP FRAMEWORK TESTS FAILED: %d/%d\n", g_failures, g_checks);
     return 1;

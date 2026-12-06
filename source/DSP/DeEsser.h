@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include <atomic>
 #include <string_view>
 
@@ -49,6 +51,10 @@ public:
     void process(AudioBlock& block) noexcept override;
     void setParameter(ParameterId id, float value) noexcept override;
     [[nodiscard]] std::string_view moduleId() const noexcept override { return "deesser"; }
+
+    [[nodiscard]] std::span<const parameters::ParameterDef> parameters() const noexcept override;
+
+    static const std::array<parameters::ParameterDef, 6> kParameters;
     [[nodiscard]] float getParameter(ParameterId id, float fallback = 0.0f) const noexcept override;
 
     [[nodiscard]] float gainReductionDb() const noexcept { return gainReductionDb_.load(std::memory_order_relaxed); }

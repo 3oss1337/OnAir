@@ -16,7 +16,7 @@ float DeEsser::clampf(float v, float lo, float hi) noexcept
 float DeEsser::dbToLinear(float db) noexcept
 {
     if (!std::isfinite(db)) return 1.0f;
-    const float g = std::pow(10.0f, db / 20.0f);
+    const float g = std::exp2(db * 0.16609640474436812f);
     return std::isfinite(g) ? g : 1.0f;
 }
 
@@ -237,4 +237,17 @@ void DeEsser::process(AudioBlock& block) noexcept
     gainReductionDb_.store(gr, std::memory_order_relaxed);
 }
 
-} 
+const std::array<parameters::ParameterDef, 6> DeEsser::kParameters = {{
+    {"deesser.frequency", "Frequency", "Hz", DeEsser::kMinFrequencyHz, 20000.0f, DeEsser::kDefaultFrequencyHz, 1.0f, 1.0f, true},
+    {"deesser.bandwidth", "Bandwidth", "Hz", DeEsser::kMinBandwidthHz, DeEsser::kMaxBandwidthHz, DeEsser::kDefaultBandwidthHz, 1.0f, 1.0f, true},
+    {"deesser.threshold", "Threshold", "dB", DeEsser::kMinThresholdDb, DeEsser::kMaxThresholdDb, DeEsser::kDefaultThresholdDb, 0.1f, 1.0f, true},
+    {"deesser.maxReduction", "Max Reduction", "dB", DeEsser::kMinMaxReductionDb, DeEsser::kMaxMaxReductionDb, DeEsser::kDefaultMaxReductionDb, 0.1f, 1.0f, true},
+    {"deesser.attack", "Attack", "ms", DeEsser::kMinAttackMs, DeEsser::kMaxAttackMs, DeEsser::kDefaultAttackMs, 0.1f, 1.0f, true},
+    {"deesser.release", "Release", "ms", DeEsser::kMinReleaseMs, DeEsser::kMaxReleaseMs, DeEsser::kDefaultReleaseMs, 1.0f, 1.0f, true}
+}};
+
+std::span<const parameters::ParameterDef> DeEsser::parameters() const noexcept
+{
+    return kParameters;
+}
+}

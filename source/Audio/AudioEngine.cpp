@@ -3,14 +3,13 @@
 #include <algorithm>
 #include <cmath>
 
+#include "InputConditioning.h"
+
 namespace radiomic
 {
 
 namespace
 {
-
-
-
 [[nodiscard]] inline long long elapsedMicros(double startMs, double endMs) noexcept
 {
     const double d = (endMs - startMs) * 1000.0;
@@ -18,7 +17,7 @@ namespace
         return 0;
     return static_cast<long long>(d);
 }
-} 
+}
 
 PassThroughConfig AudioEngine::snapshotConfig() const noexcept
 {
@@ -65,8 +64,6 @@ void AudioEngine::reset() noexcept
 
 void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device) noexcept
 {
-    
-    
     double rate = 0.0;
     int block = 0;
     int numIn = 0;
@@ -91,19 +88,24 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device) noexcept
     lastCallbackDurationUsMicros_.store(0, std::memory_order_relaxed);
     maxCallbackDurationUsMicros_.store(0, std::memory_order_relaxed);
     deviceError_.store(false, std::memory_order_relaxed);
+
+    dsp::ProcessSpec dspSpec;
+    dspSpec.sampleRate = rate > 0.0 ? rate : 48000.0;
+    dspSpec.maxBlockSize = kMaxChunk;
+    dspSpec.numChannels = 1;
+    dsp_.prepare(dspSpec);
+    dsp_.setGlobalBypass(globalBypass_.load(std::memory_order_relaxed));
+
     running_.store(true, std::memory_order_relaxed);
 }
 
 void AudioEngine::audioDeviceStopped() noexcept
 {
     running_.store(false, std::memory_order_relaxed);
-    
 }
 
 void AudioEngine::audioDeviceError(const juce::String&) noexcept
 {
-    
-    
     deviceError_.store(true, std::memory_order_relaxed);
     audioDeviceErrorCount_.fetch_add(1, std::memory_order_relaxed);
 }
@@ -115,55 +117,101 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
                                                    int numSamples,
                                                    const juce::AudioIODeviceCallbackContext&) noexcept
 {
-    
-    
     const double startMs = juce::Time::getMillisecondCounterHiRes();
 
     callbackCount_.fetch_add(1, std::memory_order_relaxed);
 
-    
-    
     const int n = numSamples > 0 ? numSamples : 0;
-
+    const int inCh = numInputChannels > 0 ? numInputChannels : 0;
+    const int outCh = numOutputChannels > 0 ? numOutputChannels : 0;
     lastNumSamples_.store(n, std::memory_order_relaxed);
 
-    
-    
     const PassThroughConfig cfg = snapshotConfig();
+    const bool emit = cfg.monitoringEnabled && !cfg.masterMute;
+    const float gain = clampFinite(cfg.masterGain, 0.0f, kMaxMasterGain);
+    const float ceiling = clampFinite(cfg.outputCeiling, 0.0f, kMaxOutputCeiling);
 
-    const BlockMeterResult m = renderMonoPassThrough(inputChannelData,
-                                                     numInputChannels > 0 ? numInputChannels : 0,
-                                                     outputChannelData,
-                                                     numOutputChannels > 0 ? numOutputChannels : 0,
-                                                     n,
-                                                     cfg);
-
-    
-    if (m.count > 0)
+    if (outputChannelData != nullptr && outCh > 0 && n > 0)
     {
-        const float invCount = 1.0f / static_cast<float>(m.count);
-        const float inRms = static_cast<float>(std::sqrt(m.inSumSq * invCount));
-        const float outRms = static_cast<float>(std::sqrt(m.outSumSq * invCount));
-        metering_.input.publishPeak(m.inPeak);
-        metering_.input.publishRms(inRms);
-        metering_.output.publishPeak(m.outPeak);
-        metering_.output.publishRms(outRms);
+        for (int ch = 0; ch < outCh; ++ch)
+        {
+            float* out = outputChannelData[ch];
+            if (out != nullptr)
+                std::fill(out, out + n, 0.0f);
+        }
     }
-    
-    
+
+    double inSumSq = 0.0;
+    double outSumSq = 0.0;
+    float inPeak = 0.0f;
+    float outPeak = 0.0f;
+    int count = 0;
+
+    int offset = 0;
+    while (offset < n)
+    {
+        const int m = std::min(kMaxChunk, n - offset);
+
+        for (int i = 0; i < m; ++i)
+        {
+            const float inMono = extractMonoSample(inputChannelData, inCh, offset + i, cfg.input);
+            monoScratch_[static_cast<std::size_t>(i)] = inMono;
+            inPeak = std::max(inPeak, std::fabs(inMono));
+            inSumSq += static_cast<double>(inMono) * static_cast<double>(inMono);
+        }
+
+        dsp::AudioBlock block;
+        block.samples = monoScratch_.data();
+        block.numSamples = m;
+        dsp_.process(block);
+
+        for (int i = 0; i < m; ++i)
+        {
+            const float dryMono = extractMonoSample(inputChannelData, inCh, offset + i, cfg.input);
+            (void) dryMono;
+            float y = 0.0f;
+            if (emit)
+            {
+                const float processed = monoScratch_[static_cast<std::size_t>(i)];
+                y = clampFinite(processed * gain, -ceiling, ceiling);
+            }
+
+            outPeak = std::max(outPeak, std::fabs(y));
+            outSumSq += static_cast<double>(y) * static_cast<double>(y);
+
+            if (outputChannelData != nullptr && outCh > 0)
+            {
+                for (int ch = 0; ch < outCh; ++ch)
+                {
+                    float* out = outputChannelData[ch];
+                    if (out != nullptr)
+                        out[offset + i] = y;
+                }
+            }
+        }
+
+        count += m;
+        offset += m;
+    }
+
+    if (count > 0)
+    {
+        const float invCount = 1.0f / static_cast<float>(count);
+        metering_.input.publishPeak(inPeak);
+        metering_.input.publishRms(static_cast<float>(std::sqrt(inSumSq * invCount)));
+        metering_.output.publishPeak(outPeak);
+        metering_.output.publishRms(static_cast<float>(std::sqrt(outSumSq * invCount)));
+    }
 
     const double endMs = juce::Time::getMillisecondCounterHiRes();
     const long long durUs = elapsedMicros(startMs, endMs);
     lastCallbackDurationUsMicros_.store(durUs, std::memory_order_relaxed);
 
-    
     long long prevMax = maxCallbackDurationUsMicros_.load(std::memory_order_relaxed);
     while (durUs > prevMax
            && !maxCallbackDurationUsMicros_.compare_exchange_weak(prevMax, durUs, std::memory_order_relaxed))
     {
-        
     }
-    
 }
 
-} 
+}

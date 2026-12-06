@@ -18,7 +18,7 @@ float DownwardExpander::dbToLinear(float db) noexcept
 {
     if (!std::isfinite(db))
         return 1.0f;
-    const float g = std::pow(10.0f, db / 20.0f);
+    const float g = std::exp2(db * 0.16609640474436812f);
     return std::isfinite(g) ? g : 1.0f;
 }
 
@@ -88,12 +88,10 @@ void DownwardExpander::setParameter(ParameterId id, float value) noexcept
     else if (id == kParamAttack)
     {
         attackMs_.store(clampf(value, kMinAttackMs, kMaxAttackMs), std::memory_order_relaxed);
-        updateCoefficients();
     }
     else if (id == kParamRelease)
     {
         releaseMs_.store(clampf(value, kMinReleaseMs, kMaxReleaseMs), std::memory_order_relaxed);
-        updateCoefficients();
     }
     else if (id == kParamRange)
         rangeDb_.store(clampf(value, kMinRangeDb, kMaxRangeDb), std::memory_order_relaxed);
@@ -115,6 +113,8 @@ void DownwardExpander::process(AudioBlock& block) noexcept
         return;
     if (!prepared_ || block.samples == nullptr || block.numSamples <= 0)
         return;
+
+    updateCoefficients();
 
     const int n = block.numSamples;
     const float thresholdDb = thresholdDb_.load(std::memory_order_relaxed);
@@ -162,4 +162,16 @@ void DownwardExpander::process(AudioBlock& block) noexcept
     gainReductionDb_.store(gr < 0.0f ? 0.0f : gr, std::memory_order_relaxed);
 }
 
-} 
+const std::array<parameters::ParameterDef, 5> DownwardExpander::kParameters = {{
+    {"expander.threshold", "Threshold", "dB", DownwardExpander::kMinThresholdDb, DownwardExpander::kMaxThresholdDb, DownwardExpander::kDefaultThresholdDb, 0.1f, 1.0f, true},
+    {"expander.ratio", "Ratio", "", DownwardExpander::kMinRatio, DownwardExpander::kMaxRatio, DownwardExpander::kDefaultRatio, 0.1f, 1.0f, true},
+    {"expander.attack", "Attack", "ms", DownwardExpander::kMinAttackMs, DownwardExpander::kMaxAttackMs, DownwardExpander::kDefaultAttackMs, 0.1f, 1.0f, true},
+    {"expander.release", "Release", "ms", DownwardExpander::kMinReleaseMs, DownwardExpander::kMaxReleaseMs, DownwardExpander::kDefaultReleaseMs, 1.0f, 1.0f, true},
+    {"expander.range", "Range", "dB", DownwardExpander::kMinRangeDb, DownwardExpander::kMaxRangeDb, DownwardExpander::kDefaultRangeDb, 0.1f, 1.0f, true}
+}};
+
+std::span<const parameters::ParameterDef> DownwardExpander::parameters() const noexcept
+{
+    return kParameters;
+}
+}

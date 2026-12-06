@@ -20,7 +20,10 @@
 
 #include <atomic>
 #include <cstddef>
+#include <span>
 #include <string_view>
+
+#include "Parameters/Parameter.h"
 
 namespace radiomic::dsp
 {
@@ -71,6 +74,8 @@ public:
     
     
     [[nodiscard]] virtual std::string_view moduleId() const noexcept = 0;
+
+    [[nodiscard]] virtual std::span<const parameters::ParameterDef> parameters() const noexcept { return {}; }
 
     
     [[nodiscard]] virtual float getParameter(ParameterId id, float fallback = 0.0f) const noexcept

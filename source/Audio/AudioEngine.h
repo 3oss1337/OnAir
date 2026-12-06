@@ -17,12 +17,15 @@
 
 #pragma once
 
+#include <array>
 #include <atomic>
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include "MeteringService.h"
 #include "PassThrough.h"
+
+#include "DSP/DspProcessor.h"
 
 namespace radiomic
 {
@@ -61,7 +64,7 @@ public:
     void setMasterMute(bool muted) noexcept { masterMute_.store(muted, std::memory_order_relaxed); }
     [[nodiscard]] bool isMasterMute() const noexcept { return masterMute_.load(std::memory_order_relaxed); }
 
-    void setGlobalBypass(bool bypass) noexcept { globalBypass_.store(bypass, std::memory_order_relaxed); }
+    void setGlobalBypass(bool bypass) noexcept { globalBypass_.store(bypass, std::memory_order_relaxed); dsp_.setGlobalBypass(bypass); }
     [[nodiscard]] bool isGlobalBypass() const noexcept { return globalBypass_.load(std::memory_order_relaxed); }
 
     
@@ -100,6 +103,8 @@ public:
 
 private:
     PassThroughConfig snapshotConfig() const noexcept;
+    [[nodiscard]] dsp::DspProcessor& dsp() noexcept { return dsp_; }
+    [[nodiscard]] const dsp::DspProcessor& dsp() const noexcept { return dsp_; }
 
     
     std::atomic<bool> monitoringEnabled_{false};  
@@ -112,6 +117,10 @@ private:
 
     
     MeteringService metering_;
+
+    static constexpr int kMaxChunk = 512;
+    std::array<float, kMaxChunk> monoScratch_{};
+    dsp::DspProcessor dsp_;
 
     
     std::atomic<bool> running_{false};

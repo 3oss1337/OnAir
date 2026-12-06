@@ -108,7 +108,8 @@ add_test(NAME smoke COMMAND radiomic_tests)
 
 add_executable(passthrough_tests
     Tests/Audio/passthrough_test.cpp
-    source/Audio/AudioEngine.cpp)
+    source/Audio/AudioEngine.cpp
+    source/DSP/DspProcessor.cpp)
 
 target_include_directories(passthrough_tests PRIVATE source)
 target_compile_features(passthrough_tests PRIVATE cxx_std_20)

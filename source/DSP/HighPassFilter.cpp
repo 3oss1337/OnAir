@@ -185,8 +185,7 @@ void HighPassFilter::setParameter(ParameterId id, float value) noexcept
         if (newSlope != slopeDb_.load(std::memory_order_relaxed))
         {
             slopeDb_.store(newSlope, std::memory_order_relaxed);
-            numSections_.store(slopeToSections(newSlope), std::memory_order_relaxed);
-            clearState(); 
+            numSections_.store(slopeToSections(newSlope), std::memory_order_relaxed); 
         }
     }
     
@@ -253,8 +252,17 @@ void HighPassFilter::process(AudioBlock& block) noexcept
             x = sanitizeSample(y);
         }
 
-        block.samples[i] = sanitizeSample(x); 
+        block.samples[i] = sanitizeSample(x);
     }
 }
 
-} 
+const std::array<parameters::ParameterDef, 2> HighPassFilter::kParameters = {{
+    {"hpf.cutoff", "Cutoff", "Hz", HighPassFilter::kMinCutoffHz, 20000.0f, HighPassFilter::kDefaultCutoffHz, 1.0f, 1.0f, true},
+    {"hpf.slope", "Slope", "dB/oct", 12.0f, 24.0f, static_cast<float>(HighPassFilter::kDefaultSlopeDbPerOctave), 12.0f, 1.0f, true}
+}};
+
+std::span<const parameters::ParameterDef> HighPassFilter::parameters() const noexcept
+{
+    return kParameters;
+}
+}

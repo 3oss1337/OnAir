@@ -63,6 +63,10 @@ public:
     void process(AudioBlock& block) noexcept override;
     void setParameter(ParameterId id, float value) noexcept override;
     [[nodiscard]] std::string_view moduleId() const noexcept override { return "hpf"; }
+
+    [[nodiscard]] std::span<const parameters::ParameterDef> parameters() const noexcept override;
+
+    static const std::array<parameters::ParameterDef, 2> kParameters;
     [[nodiscard]] float getParameter(ParameterId id, float fallback = 0.0f) const noexcept override;
 
     

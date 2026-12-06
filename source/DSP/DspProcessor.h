@@ -18,6 +18,8 @@
 
 #include "DspModule.h"
 
+#include <juce_core/juce_core.h>
+
 namespace radiomic::dsp
 {
 
@@ -87,6 +89,9 @@ public:
 
     
     [[nodiscard]] static int stageIndex(Stage s) noexcept { return static_cast<int>(s); }
+
+    [[nodiscard]] juce::String saveState() const;
+    bool loadState(const juce::String& jsonText);
 
 private:
     [[nodiscard]] static bool validStage(Stage s) noexcept
