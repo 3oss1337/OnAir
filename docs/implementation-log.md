@@ -526,3 +526,17 @@ Tests `deesser` (split-band; sibilance triggers; low-freq not; more sibilance mo
 **Smooth coefficient changes** recompute once per block + per-sample smoothing; stable DF2T; denormal; no non-finite; no alloc/locks/IO; noexcept; reset; re-prepare; bypass. 
 
 Tests `eq`. **7/7 CTest.** 
+
+## Phase 7 — Compressor
+
+`radiomic::dsp::Compressor` : `DspModule`, id `compressor`, stage `Compressor`, order 4. No placeholder. No code comments. 
+
+Downward compression. **threshold `compressor.threshold` [-60,0] dBFS def -18**, **ratio [1,20] def 3:1**, **attack [0.1,200] def 10ms**, **release [1,2000] def 100ms**, **knee `compressor.knee` [0,24] dB def 6 (soft)**, **makeup `compressor.makeup` [-24,24] dB def 0**. **detector `compressor.detector` 0=RMS (default, recommended) 1=Peak.** (plan §16; documented.) 
+
+**Detector RMS** `env=one-pole(x^2)`, `level=sqrt(env)`, `levelDb=10log10(env)`. **Peak** `env=one-pole(|x|)`. attack/release on env + gain. 
+
+**Gain computer in dB**; soft knee + hard knee; `slope=1-1/R`; `reduction = slope*(x-T)` / knee `slope*d^2/(2K)`. **`targetGain=exp2(-reduction*log2(10)/20)`.** makeup `exp2(makeupDb*log2(10)/20)`. `out=x*gain*makeup`. **gain smoothing** (attack/release). **no denormal/non-finite**; no per-sample redesign (`updateCoefficients` once/block; makeup read once/block; `setParameter` only atomics); no alloc/locks/IO; noexcept. 
+
+**gain reduction `gainReductionDb()`** atomic independent. validated; NaN rejected; clamped; unknown ignored; reset; re-prepare; bypass; `parameters()`. 
+
+tests `compressor`. **8/8 CTest.** 
