@@ -302,3 +302,106 @@ feedback):
   no secrets in repo. 
 - Earlier "push pending/not forcing" notes above reflect state before this
   approval; superseded.
+
+---
+
+## Phase 2 — DSP framework and parameter infrastructure
+
+**Status:** implemented + built + automated tests passing (3/3 CTest, ~72
+Phase-2 checks). Framework only; **no concrete DSP effects** (Phases 3–8;
+no placeholder DSP). NOT wired into `AudioEngine` callback yet (Phase 3+
+inserts modules); Phase 2 is independently testable standalone. 
+
+### Common DSP contract (source/DSP/DspModule.h) — architecture §5.1
+```cpp
+virtual void prepare(const ProcessSpec&) = 0;          // off audio; may alloc; prepared
+virtual void reset() noexcept = 0;                     // clear state; NO realloc
+virtual void process(AudioBlock&) noexcept = 0;        // real-time safe
+virtual void setParameter(ParameterId, float) noexcept = 0;
+```
+- `ProcessSpec { sampleRate, maxBlockSize, numChannels }`; active device
+  rate, variable block; not fixed rate; `prepare` on reconfigure.
+- `AudioBlock` non-owning `{ float* samples; int numSamples; }`; mono
+  internally; `numSamples` may vary / be 0; null safe; no alloc; no JUCE
+  types in DSP. 
+- `ParameterId = std::string_view`; **stable string ids**; no transient
+  pointers; automation-ready. 
+- **Documented additions** (not silently changing architecture): 
+  `moduleId`, `getParameter`, **`setEnabled`/`isEnabled` per-module
+  enable/bypass** (+`setBypass`), `noexcept` `process`/`reset`. 
+- Keep UI + device types out of DSP; `DspModule` pure C++. 
+
+### Ordered `DspProcessor` (source/DSP/DspProcessor.{h,cpp}) — §4/§5.2
+- **FIXED order, not reorderable v1; not silently changed:**
+  `HPF ? Expander ? De-esser ? EQ ? Compressor ? Limiter`. `kNumStages=6`.
+  `kStageIds = {hpf, expander, deesser, eq, compressor, limiter}`;
+  `kStageNames`; `kProcessingOrder`; `Stage` enum; `kProcessingOrder`
+  documented. 
+- **Six stage slots** (`std::array<std::unique_ptr<DspModule>,6>`); empty
+  slots skipped; `setModule` (off audio, NOT concurrent with `process`;
+  `prepare`+`reset` if prepared); ownership; **no placeholder DSP installed**.
+- `prepare(spec)`; `reset() noexcept`; `process(AudioBlock&) noexcept`.
+- **per-module enable/bypass** (`setStageEnabled`,`isStageEnabled`, module
+  `setEnabled`,`setBypass`); **bypassed module leaves signal unchanged**
+  (within tolerance; not invoked); **global bypass** (`setGlobalBypass`)
+  passthrough + sanitize. 
+- `setParameter(stage,id,value) noexcept`; `getParameter`. 
+- **No dynamic allocation in `process`.** noexcept; `sanitizeBlock` finite +
+  denormal after chain; safe passthrough when not prepared. 
+
+### Parameter infrastructure (source/Parameters) — §7; plan §5
+**`ParameterDef`** (Parameter.h): stable `id`, `name`, `unit`, `min`,`max`,
+`default`, `step`, `skew`, `automatable`; `clamp` (NaN?default);
+`isValid`; `kParameterSchemaVersion=1`. 
+**`ParameterStore`** (ParameterStore.{h,cpp}):
+- validated defs; **per-parameter `std::atomic<float>`**; **`setParameter`
+  noexcept, no-alloc, lock-free; clamp out-of-range; reject non-finite;
+  unknown rejected**; `getParameter`; `valueAt`; `find`. 
+- **safe UI/control?audio transfer; no data races.** Single-writer per
+  param. **Coherent snapshot** via **seqlock** `snapshot()` (off audio;
+  bounded retries; revision); `revision()`. 
+- **Versioned serialization (canonical JSON, `juce::JSON`, `juce_core`
+  only):** `{"schemaVersion":1,"parameters":{id:value,...}}`. `saveToJson`.
+  `loadFromJson`: `juce::JSON::parse`; **schema version + migration path**
+  (unknown future tolerated; known applied); **malformed ? no crash/no
+  change**; **unknown fields ignored**; **out-of-range clamped**;
+  **non-finite rejected**; missing tolerated; flat-object forward-compat;
+  round-trip. **Disk off audio** (not called in callback). 
+- **Defaults + resetToDefaults.** 
+
+### Smoothing (source/DSP/SmoothedValue.h) — §5.3/§5.6/§6; plan §5
+- `SmoothedValue`: one-pole toward target; `reset`, `setTarget` (atomic;
+  **non-finite rejected**), `setImmediate`, `setRamp(sampleRate,ms)`,
+  `getNext`, `getNextBlock`, `skip`, `isSmoothing`, `target`,`current`;
+  no alloc; noexcept; safe fallback. **Avoids zipper noise/clicks**
+  (used by modules in later phases). 
+
+### Finite + denormal safeguards (source/DSP/Denormal.h) — §6; plan §5
+- `sanitize`, `isFinite`, `flushDenormal` (subnormal?0; threshold
+  `kDenormalThreshold`), `sanitizeSample`, `sanitizeBlock`. Portable; no
+  FTZ/DAZ CPU flag assumption. noexcept. 
+
+### Real-time review (Phase 2)
+- `process`/`reset`/`setParameter` noexcept; no alloc/locks/IO in process;
+  empty/zero-length safe; `setModule` off audio. `ParameterStore`
+  `setParameter` lock-free atomic + seqlock; serialization off audio. 
+
+### Tests (automated; no hardware; no placeholder DSP; test-only instrumented module)
+`dsp_framework` (Tests/DSP/dsp_framework_test.cpp), plus `smoke`,
+`passthrough`. **3/3 CTest passed.** Phase-2 checks: fixed order
+(all six, order vector), order around bypass, six-stage ids/names, bypass
+not invoked + unchanged, global bypass, empty slots, zero-length/null,
+noexcept static_asserts, denormal/finite, smoothing converge/snap/NaN,
+parameter clamp/reject/unknown/revision/snapshot/reset, JSON roundtrip +
+schemaVersion + malformed + unknown + clamp + non-finite + flat + future,
+`ParameterDef`. 
+
+### Build
+CMake + `source/DSP/DspProcessor.cpp` + `source/Parameters/ParameterStore.cpp`;
+`dsp_framework_tests`; link `juce_core`. Clean configure + Release + CTest
+?. 
+
+### Limitations
+No concrete effects; no wiring into `AudioEngine` yet; `numChannels` in
+`ProcessSpec` reserved (mono internal); `step`/`skew` metadata (applied by
+UI/Phase 9); not claiming DSP complete. 

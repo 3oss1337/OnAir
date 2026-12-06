@@ -36,8 +36,7 @@ the sequential plan is [`docs/plan.md`](docs/plan.md); progress is in
 - **Small buffer support** â€” 32 / 64 / 128 / 256 samples where the backend
   supports them; suggested 64, 32 advanced; smaller = lower latency, higher
   dropout risk; device-native sample rate.
-- **Clean C++20 CMake build**, **pinned JUCE 9.0.6**, automated **CTest**
-  suite. Real-time constraints are honored (no allocations, locks, or I/O on
+- **DSP framework** — ordered six-stage `DspProcessor`, common `DspModule` contract, fixed chain, per-module bypass + global bypass, **no concrete effects yet**.`r`n- **Parameter infrastructure** — stable IDs, validated ranges/defaults/units, lock-free atomic transfer, smoothing, finite/denormal guards, **versioned JSON** state. `r`n- **Clean C++20 CMake build**, **pinned JUCE 9.0.6**, automated **CTest** suite. Real-time constraints are honored (no allocations, locks, or I/O on
   the audio thread). 
 
 **Roadmap (not yet implemented; see `docs/plan.md`, one phase at a time):**

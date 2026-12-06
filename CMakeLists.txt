@@ -53,6 +53,9 @@ target_sources(RadioMic PRIVATE
     # Phase 1: audio engine + device service (real-time safe; no DSP yet)
     source/Audio/AudioEngine.cpp
     source/Audio/AudioDeviceService.cpp
+    # Phase 2: DSP framework + parameter infrastructure (no concrete DSP effects yet)
+    source/DSP/DspProcessor.cpp
+    source/Parameters/ParameterStore.cpp
     # Phase 1: minimal app wiring + UI (not final UI; that is Phase 10)
     source/UI/Phase1Component.cpp)
 
@@ -117,3 +120,23 @@ target_compile_definitions(passthrough_tests PRIVATE
     JUCE_USE_CURL=0)
 
 add_test(NAME passthrough COMMAND passthrough_tests)
+
+
+# Phase 2: DSP framework + parameter infrastructure (no concrete DSP effects)
+add_executable(dsp_framework_tests
+    Tests/DSP/dsp_framework_test.cpp
+    source/DSP/DspProcessor.cpp
+    source/Parameters/ParameterStore.cpp)
+
+target_include_directories(dsp_framework_tests PRIVATE source)
+target_compile_features(dsp_framework_tests PRIVATE cxx_std_20)
+target_link_libraries(dsp_framework_tests PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+target_compile_definitions(dsp_framework_tests PRIVATE
+    JUCE_STANDALONE_APPLICATION=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+add_test(NAME dsp_framework COMMAND dsp_framework_tests)
