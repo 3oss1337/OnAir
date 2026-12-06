@@ -492,3 +492,17 @@ Params: `expander.threshold` [-80,0] dBFS def -45; `expander.ratio` [1,20] def 2
 **Gain-reduction telemetry** `gainReductionDb()` atomic (lock-free). Real-time safe `process` noexcept; no alloc/locks/IO; no non-finite; denormal flush; reset; re-prepare; bypass. (Per-sample `log10`/`pow` noted; revisit Phase 11 perf; not claiming 100x.) 
 
 Tests `expander` (transfer curve, above unaffected, below progressive not gated, range cap, attack/release stable no chatter, speech-like retains quiet syllables better than hard gate, validation, no-nonfinite, reset, bypass, re-prepare, zero-length). **5/5 CTest passed.** 
+
+## Phase 5 — De-esser
+
+Implemented `radiomic::dsp::DeEsser` : `DspModule`, id `deesser`, stage `DspProcessor::Stage::DeEsser` (order 2; chain unchanged). No placeholder. No code comments.
+
+Split-band design. **Detector filtering separate from audible path; only gain-control uses detector.** Audible `band` + complement `rest=x-band`; output `x + band*(gain-1)`. `rest`+`band=x`; no reduction (`gain=1`) -> unchanged.
+
+Detector: RBJ constant-0dB **bandpass** sibilance band; **separate** filter instance for detection vs audible band; `Q=center/bandwidth`. **center `deesser.frequency` [500, 0.45*Nyquist] def 6500** (~4-10k practical, not hardcoded-only); **bandwidth `deesser.bandwidth` [50,12000] def 1000**. **peak envelope** + attack/release. 
+
+**Reduction:** above `deesser.threshold` [-60,0] dBFS def -30, `reduction=min(maxReduction, levelDb-threshold)`; `deesser.maxReduction` [0,24] dB def **4**; `gain=10^(-reduction/20)`; **attack `deesser.attack` [0.1,50] def 1ms**, **release `deesser.release` [1,500] def 50ms**; gain smoothing. **max reduction bounded**. **subtle default**; **no lisping at default** (documented; listening manual). 
+
+**Gain-reduction telemetry `gainReductionDb()`** atomic. Validated; NaN/Inf rejected; clamped; unknown ignored; no non-finite; denormal; reset; re-prepare; bypass; no alloc/locks/IO; noexcept; no per... note per-sample transcendental + Phase 11 perf. 
+
+Tests `deesser` (split-band; sibilance triggers; low-freq not; more sibilance more reduction; max bounded; detector not audible; validation; no-nonfinite; reset; bypass; re-prepare; bandpass). **6/6 CTest passed.** 
