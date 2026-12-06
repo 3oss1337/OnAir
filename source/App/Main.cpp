@@ -27,7 +27,7 @@ public:
         setUsingNativeTitleBar(true);
         
         setContentOwned(new radiomic::MainComponent(), true);
-        centreWithSize(760, 560);
+        centreWithSize(1000, 800);
         setResizable(true, true);
         setVisible(true);
     }
@@ -44,12 +44,12 @@ private:
 
 } 
 
-class RadioMicApplication final : public juce::JUCEApplication
+class OnAirApplication final : public juce::JUCEApplication
 {
 public:
-    RadioMicApplication() = default;
+    OnAirApplication() = default;
 
-    const juce::String getApplicationName() override { return "RadioMic"; }
+    const juce::String getApplicationName() override { return "OnAir"; }
     const juce::String getApplicationVersion() override { return "0.1.0"; }
     bool moreThanOneInstanceAllowed() override { return true; }
 
@@ -73,4 +73,4 @@ private:
 };
 
 
-START_JUCE_APPLICATION(RadioMicApplication)
+START_JUCE_APPLICATION(OnAirApplication)

@@ -10,6 +10,8 @@
 #include "DSP/Limiter.h"
 #include "DSP/ParametricEQ.h"
 
+#include "Audio/VirtualMicRouter.h"
+
 namespace radiomic
 {
 
@@ -154,6 +156,15 @@ MainComponent::MainComponent()
     muteButton_.onClick = [this] { applyControls(); };
     bypassButton_.onClick = [this] { applyControls(); };
 
+    addAndMakeVisible(virtualMicButton_);
+    virtualMicButton_.setToggleState(false, juce::dontSendNotification);
+    virtualMicButton_.onClick = [this] { updateVirtualMicHint(); };
+    outputBox_.onChange = [this] { updateVirtualMicHint(); };
+
+    addAndMakeVisible(virtualMicHint_);
+    virtualMicHint_.setJustificationType(juce::Justification::centredLeft);
+    virtualMicHint_.setColour(juce::Label::textColourId, juce::Colours::lightblue);
+
     masterGainSlider_.setRange(0.0, 4.0, 0.001);
     masterGainSlider_.setValue(1.0, juce::dontSendNotification);
     masterGainSlider_.setSliderStyle(juce::Slider::LinearHorizontal);
@@ -218,6 +229,7 @@ MainComponent::MainComponent()
 
     refreshDevices();
     applyControls();
+    updateVirtualMicHint();
     refreshModules();
     refreshPresetList();
     startTimerHz(kMeterRefreshHz);
@@ -281,6 +293,11 @@ void MainComponent::applyControls()
     updateMonitorBanner();
 }
 
+void MainComponent::updateVirtualMicHint()
+{
+    virtualMicHint_.setText(juce::String(virtualmic::hintFor(virtualMicButton_.getToggleState(), outputBox_.getText().toStdString())), juce::dontSendNotification);
+}
+
 void MainComponent::updateMonitorBanner()
 {
     const bool monitoring = engine_.isMonitoringEnabled();
@@ -341,6 +358,7 @@ void MainComponent::refreshDevices()
     bufferBox_.setText(juce::String(AudioDeviceService::kSuggestedBufferSize), juce::dontSendNotification);
 
     refreshChannelList();
+    updateVirtualMicHint();
 }
 
 void MainComponent::refreshChannelList()
@@ -375,8 +393,12 @@ void MainComponent::startAudio()
 
     if (service_.openAndStart(sel, &engine_))
     {
-        statusLabel_.setText("Status: running", juce::dontSendNotification);
+        juce::String status = "Status: running";
+        if (virtualMicButton_.getToggleState() && !virtualmic::isLikelyVirtualCable(out.toStdString()))
+            status += " (warning: output is not a virtual cable)";
+        statusLabel_.setText(status, juce::dontSendNotification);
         refreshChannelList();
+        updateVirtualMicHint();
     }
     else
     {
@@ -454,6 +476,9 @@ void MainComponent::resized()
     feedbackLabel_.setBounds(statusRow);
     r.removeFromTop(kGap);
 
+    virtualMicHint_.setBounds(r.removeFromTop(kRowH));
+    r.removeFromTop(kGap);
+
     auto dev = r.removeFromLeft(360);
     r.removeFromLeft(8);
 
@@ -471,6 +496,8 @@ void MainComponent::resized()
     dev.removeFromTop(kGap);
 
     monitoringButton_.setBounds(dev.removeFromTop(kRowH));
+    dev.removeFromTop(kGap);
+    virtualMicButton_.setBounds(dev.removeFromTop(kRowH));
     dev.removeFromTop(kGap);
     auto togglesRow = dev.removeFromTop(kRowH);
     muteButton_.setBounds(togglesRow.removeFromLeft(140)); togglesRow.removeFromLeft(kGap);

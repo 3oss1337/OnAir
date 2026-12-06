@@ -1,4 +1,4 @@
-# Release checklist — RadioMic (Phase 11)
+# Release checklist — OnAir (Phase 11)
 
 Honest status; do not claim unverified items. `AGENTS.md` rules; `docs/plan.md`.
 

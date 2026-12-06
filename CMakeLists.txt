@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.22)
 
 
 
-project(RadioMic
+project(OnAir
     VERSION 0.1.0
     DESCRIPTION "Standalone low-latency microphone processor"
     LANGUAGES C CXX)
@@ -21,19 +21,19 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 
 
-set(RADIOMIC_JUCE_VERSION "9.0.6" CACHE STRING "Pinned JUCE version")
+set(ONAIR_JUCE_VERSION "9.0.6" CACHE STRING "Pinned JUCE version")
 
 
-set(RADIOMIC_JUCE_SHA256
+set(ONAIR_JUCE_SHA256
     "08D5A79BB59C6A9A8856215FF0CB3465A14DEC33406FDE2E4404626B3EFCAB21"
     CACHE STRING "SHA-256 of pinned JUCE archive")
 
 include(FetchContent)
 set(_juce_fetch_args
-    URL "https://github.com/juce-framework/JUCE/archive/refs/tags/${RADIOMIC_JUCE_VERSION}.zip"
+    URL "https://github.com/juce-framework/JUCE/archive/refs/tags/${ONAIR_JUCE_VERSION}.zip"
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-if(RADIOMIC_JUCE_SHA256)
-    list(APPEND _juce_fetch_args URL_HASH "SHA256=${RADIOMIC_JUCE_SHA256}")
+if(ONAIR_JUCE_SHA256)
+    list(APPEND _juce_fetch_args URL_HASH "SHA256=${ONAIR_JUCE_SHA256}")
 endif()
 FetchContent_Declare(JUCE ${_juce_fetch_args})
 FetchContent_MakeAvailable(JUCE)
@@ -42,17 +42,18 @@ FetchContent_MakeAvailable(JUCE)
 
 
 
-juce_add_gui_app(RadioMic
-    PRODUCT_NAME "RadioMic"
-    COMPANY_NAME "RadioMic"
-    BUNDLE_ID "com.radiomic.app"
+juce_add_gui_app(OnAir
+    PRODUCT_NAME "OnAir"
+    COMPANY_NAME "OnAir"
+    BUNDLE_ID "com.onair.app"
     VERSION "${PROJECT_VERSION}")
 
-target_sources(RadioMic PRIVATE
+target_sources(OnAir PRIVATE
     source/App/Main.cpp
 
     source/Audio/AudioEngine.cpp
     source/Audio/AudioDeviceService.cpp
+    source/Audio/VirtualMicRouter.cpp
 
     source/DSP/DspProcessor.cpp
     source/Parameters/ParameterStore.cpp
@@ -68,11 +69,11 @@ target_sources(RadioMic PRIVATE
     source/UI/Phase1Component.cpp
     source/UI/MainComponent.cpp)
 
-target_include_directories(RadioMic PRIVATE source)
+target_include_directories(OnAir PRIVATE source)
 
-target_compile_features(RadioMic PRIVATE cxx_std_20)
+target_compile_features(OnAir PRIVATE cxx_std_20)
 
-target_link_libraries(RadioMic PRIVATE
+target_link_libraries(OnAir PRIVATE
     juce::juce_core
     juce::juce_events
     juce::juce_graphics
@@ -82,11 +83,11 @@ target_link_libraries(RadioMic PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
 
-target_compile_definitions(RadioMic PRIVATE
+target_compile_definitions(OnAir PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
-    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:RadioMic,JUCE_PRODUCT_NAME>"
-    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:RadioMic,JUCE_VERSION>")
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:OnAir,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:OnAir,JUCE_VERSION>")
 
 
 
@@ -331,3 +332,15 @@ target_compile_definitions(benchmark PRIVATE
     JUCE_USE_CURL=0)
 
 add_test(NAME benchmark COMMAND benchmark)
+
+add_executable(virtual_mic_tests
+    Tests/Audio/virtual_mic_test.cpp
+    source/Audio/VirtualMicRouter.cpp)
+
+target_include_directories(virtual_mic_tests PRIVATE source)
+target_compile_features(virtual_mic_tests PRIVATE cxx_std_20)
+target_link_libraries(virtual_mic_tests PRIVATE
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+
+add_test(NAME virtual_mic COMMAND virtual_mic_tests)

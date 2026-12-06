@@ -629,3 +629,11 @@ Read-only audit first (no edits), then approved fixes. Build + 12/12. No code co
 4. Re-measured offline benchmark after 1 (Release, same machine; offline render, NOT hardware): 32/64/128/256 -> avg 7.5/14.5/29.6/56.1 us; avg headroom ~88-95x vs buffer deadline. Worst-case spikes (139-193 us) are scheduler noise on a non-RT thread. No universal CPU% claim.
 
 Not changed in this pass (still open): ASIO (no SDK), virtual microphone output (needs driver; deferred), true-peak limiting (not required; sample-peak documented), macOS verification (environment), ParameterStore integration, unused Phase1Component.
+
+## Rename: RadioMic -> OnAir
+
+User chose the product name OnAir. Renamed user-facing identifiers: CMake project + app target `OnAir` (`OnAir.exe`), `PRODUCT_NAME`/`COMPANY_NAME` OnAir, bundle id `com.onair.app`, window/application name OnAir, README + docs, benchmark label, smoke-test string, JUCE cache vars `ONAIR_JUCE_VERSION`/`ONAIR_JUCE_SHA256`. Build + 13/13 CTest pass.
+
+Kept on purpose (internal/persisted identifiers; renaming them is churn or breaks compatibility): C++ namespace `radiomic::*`, preset JSON `type` value `radiomic-preset` (persisted format), test target names (`radiomic_tests`, ...), source directory `source/`. Can be renamed later if wanted.
+
+GitHub repository rename is not possible from this environment (no gh CLI; API needs a token I will not read). User renames on GitHub: repo Settings -> Rename -> OnAir; GitHub redirects the old URL, then the remote can be updated.

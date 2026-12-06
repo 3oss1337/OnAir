@@ -1,7 +1,7 @@
-# RadioMic
+# OnAir
 
 A standalone, low-latency microphone processor. Capture a live microphone,
-process it, and optionally monitor the result through a chosen output device —
+process it, and optionally monitor the result through a chosen output device -
 all locally, no cloud. **C++20 + JUCE.**
 
 The architectural source of truth is [`docs/architecture.md`](docs/architecture.md);
@@ -10,47 +10,54 @@ the sequential plan is [`docs/plan.md`](docs/plan.md); progress is in
 
 ## Features
 
-**Implemented today (Phases 0–1):**
+**Implemented (Phases 0-11 + hardening):**
 
-- **Standalone JUCE application** — opens a window; no plugin/virtual-mic
-  output in this version. (`RadioMic.exe`)
-- **Audio device management** — enumerate audio backends, input/output
+- **Standalone JUCE application** - opens a window; no plugin/virtual-mic
+  output in this version. (`OnAir.exe`)
+- **Audio device management** - enumerate audio backends, input/output
   devices, hardware channels, sample rates, and buffer sizes; **explicit**
   microphone + output selection; no loopback auto-selection; no silent
-  fallback; start / stop; device-change + disconnect handling; safe re-prepare.
-- **Real-time audio engine** — a single streaming callback on the audio
+  fallback; start / stop; device-change + disconnect handling; safe re-prepare;
+  driver-reported latency display.
+- **Real-time audio engine** - a single streaming callback on the audio
   thread; **nothing allocates, locks, blocks, or does I/O inside it**;
   32-bit float; mono internally; optional stereo output; variable block
   sizes; zero-length and short blocks handled; non-finite (NaN/Inf) input
-  sanitized; safe bypass/failure path.
-- **Safe monitoring** — output monitoring is **opt-in**; **master mute**;
-  **global bypass** plumbing; **master output gain**; conservative output
-  ceiling; safe passthrough only (no DSP yet); no feedback-by-default.
-- **Input conditioning** — choose a physical input channel or mix inputs to
+  sanitized; safe bypass/failure path; DSP skipped while muted.
+- **Six-stage vocal chain** - high-pass filter, downward expander, de-esser,
+  parametric EQ, compressor, sample-peak limiter, in that fixed order.
+- **Safe monitoring** - output monitoring is **opt-in**; **master mute**;
+  **global bypass**; **master output gain**; conservative output ceiling.
+- **Input conditioning** - choose a physical input channel or mix inputs to
   mono; silence on unconnected channels; finite-value guard.
-- **Lock-free metering** — input + output **peak and RMS**, published via
-  atomics and read by the UI at ~25 Hz; never blocks audio.
-- **Diagnostics** — backend, device, active sample rate, block size, channel
-  counts, callback count, last/worst callback duration, error counts; clear
-  messages when no device is available.
-- **Small buffer support** — 32 / 64 / 128 / 256 samples where the backend
-  supports them; suggested 64, 32 advanced; smaller = lower latency, higher
-  dropout risk; device-native sample rate.
-- **DSP framework** � ordered six-stage `DspProcessor`, common `DspModule` contract, fixed chain, per-module bypass + global bypass, **no concrete effects yet**.`r`n- **Parameter infrastructure** � stable IDs, validated ranges/defaults/units, lock-free atomic transfer, smoothing, finite/denormal guards, **versioned JSON** state. `r`n- **Clean C++20 CMake build**, **pinned JUCE 9.0.6**, automated **CTest** suite. Real-time constraints are honored (no allocations, locks, or I/O on
-  the audio thread). 
+- **Lock-free metering** - input + output **peak and RMS**, plus per-module
+  gain reduction, published via atomics and read by the UI at ~25 Hz.
+- **Diagnostics** - backend, device, active sample rate, block size, channel
+  counts, latency, callback count, last/worst callback duration, error counts.
+- **UI** - six clearly labeled module panels with sliders for every parameter,
+  per-module enable/bypass and reset, gain-reduction meters, preset selector,
+  save/load, neutral + conservative voice presets, device selectors.
+- **Presets** - versioned JSON state, validated and clamped on load;
+  malformed/unknown fields are safe.
+- **Clean C++20 CMake build**, **pinned JUCE 9.0.6**, automated **CTest**
+  suite (13 tests).
 
-**Roadmap (not yet implemented; see `docs/plan.md`, one phase at a time):**
-a fixed six-stage chain — **HPF → Downward expander → De-esser → Parametric
-EQ → Compressor → Limiter** — with a common `DspModule` contract, validated
-parameters, smoothing, gain-reduction telemetry, a versioned parameter store,
-and presets; full UI; sample-peak limiter (no lookahead, not true-peak);
-performance verification. Nothing here claims those DSP stages are done yet.
+**Roadmap / limitations (documented, not claimed as done):**
+
+- **No virtual-microphone device** - other apps cannot select OnAir as a
+  microphone without a separate virtual cable driver. See
+  [`docs/virtual-microphone.md`](docs/virtual-microphone.md).
+- **Sample-peak limiter, no lookahead** - not true-peak limiting.
+- **No oversampling, linear-phase, convolution, or FFT** in the MVP.
+- **ASIO is not enabled** in this build (no ASIO SDK); WASAPI/DirectSound on
+  Windows, CoreAudio on macOS (macOS build unverified).
+- Hardware audio verification and listening tests are manual steps.
 
 ## Build
 
 Requires a C++20 compiler (MSVC 2022 on Windows / Xcode Clang on macOS),
-**CMake ≥ 3.22**, and network on first configure to fetch the pinned JUCE
-**9.0.6** source archive. 
+**CMake >= 3.22**, and network on first configure to fetch the pinned JUCE
+**9.0.6** source archive.
 
 ```sh
 cmake -S . -B build
@@ -64,9 +71,9 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-or `cmake --preset windows-msvc && cmake --build --preset windows-msvc`.
+or `cmake --preset windows-msvc; cmake --build --preset windows-msvc`.
 
-Output app: `build/.../RadioMic.exe` (Windows) / `RadioMic` (macOS).
+Output app: `build/.../OnAir.exe` (Windows) / `OnAir` (macOS).
 
 ## Run tests
 
@@ -75,20 +82,23 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 (or `ctest --test-dir build --output-on-failure` on single-config generators;
-tests can also run the built `radiomic_tests` / `passthrough_tests` binaries
-directly.)
+individual test binaries such as `radiomic_tests`, `hpf_tests`,
+`virtual_mic_tests`, `chain_tests`, and `benchmark` can also be run directly.)
 
 ## Run
 
-Launch the app. Pick a **backend**, **microphone**, and **output**, choose a
-buffer, press **Start**. Monitoring stays **off** and **muted** until you
-enable it; **use headphones** when monitoring to avoid acoustic feedback.
-No device? The app stays usable and shows a clear status.
+Launch the app. Pick a **backend**, **microphone**, **input channel** and
+**output**, choose a buffer, press **Start**. Monitoring stays **off** and
+**muted** until you enable it; use **headphones** when monitoring to avoid
+acoustic feedback. The banner at the top always shows the monitoring state.
+
+To route the processed voice to other apps, select a virtual cable as output
+(see `docs/virtual-microphone.md`); no driver ships with this project.
 
 ## Dependencies
 
-- **JUCE 9.0.6** (pinned; `FetchContent`; SHA-256 verified) — only
-  third-party framework. **C++20.** **CMake ≥ 3.22.** No other libraries.
+- **JUCE 9.0.6** (pinned; `FetchContent`; SHA-256 verified) - only
+  third-party framework. **C++20.** **CMake >= 3.22.** No other libraries.
 
 ## Layout
 
@@ -96,17 +106,15 @@ No device? The app stays usable and shows a clear status.
 CMakeLists.txt  CMakePresets.json
 source/   App/ Audio/ DSP/ Parameters/ Presets/ UI/ Diagnostics/
 Tests/    Audio/ DSP/ State/ Integration/
-docs/     architecture.md plan.md implementation-log.md
+docs/     architecture.md plan.md implementation-log.md release-checklist.md virtual-microphone.md
 ```
 
 ## Platforms
 
-Windows + macOS (JUCE); Windows backend selection exposes what the driver
-supports (no silent fallback). ASIO is **not** enabled in this build (no ASIO
-SDK); CoreAudio on macOS. Hardware verification is a documented manual step.
+Windows 11 verified for build/tests; macOS via JUCE/CoreAudio is untested.
+ASIO is not enabled (no SDK).
 
 ## Notes
 
-MVP limiting (when added) is **sample-peak, not true-peak**; no lookahead.
-See `docs/implementation-log.md` for exact status, limitations, and test
-results. 
+MVP limiting is **sample-peak, not true-peak**, with no lookahead. See
+`docs/implementation-log.md` for exact status, limitations, and test results.

@@ -66,7 +66,7 @@ int main()
     check(periodSamples > 1.0, "period > 1 sample at 48 kHz / 440 Hz");
 
     
-    const juce::String name = "RadioMic";
+    const juce::String name = "OnAir";
     check(name.isNotEmpty(), "juce::String linked");
 
     if (g_failures == 0)

@@ -68,6 +68,7 @@ private:
     void stopAudio();
     void applyControls();
     void updateMonitorBanner();
+    void updateVirtualMicHint();
     void populateChain();
     void refreshModules();
     void applyPresetJson(const juce::String& json);
@@ -84,6 +85,8 @@ private:
     juce::ToggleButton monitoringButton_{"Monitor output (opt-in)"};
     juce::ToggleButton muteButton_{"Master mute"};
     juce::ToggleButton bypassButton_{"Global bypass"};
+    juce::ToggleButton virtualMicButton_{"Output to virtual mic"};
+    juce::Label virtualMicHint_;
     juce::Slider masterGainSlider_;
     juce::Label masterGainLabel_;
     juce::TextButton refreshButton_{"Refresh"};

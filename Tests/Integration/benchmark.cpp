@@ -57,7 +57,7 @@ BenchResult benchBlock(int block, double fs, int seconds)
 int main()
 {
     const double fs = 48000.0; const int seconds = 3;
-    std::fprintf(stdout, "RadioMic full six-stage chain benchmark (offline render; NOT audio-hardware verification)\n");
+    std::fprintf(stdout, "OnAir full six-stage chain benchmark (offline render; NOT audio-hardware verification)\n");
     std::fprintf(stdout, "sampleRate=%.1f  seconds=%d  build=Release  platform=Windows/MSVC\n", fs, seconds);
     std::fprintf(stdout, "test machine note: record OS/backend/driver/interface/duration in docs; no universal CPU%% claim\n");
     for (int block : {32, 64, 128, 256})
