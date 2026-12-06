@@ -1,0 +1,38 @@
+# Build artifacts
+/build/
+/build-*/
+out/
+bin/
+lib/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/
+.idea/
+
+# CMake FetchContent caches inside build dir (kept out of VCS)
+# Keep source tree clean.
+
+# Compiler/linker output
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+*.pdb
+*.ilk
+*.exp
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+
+# Logs / temp
+*.log
+*.tmp
+*.cache

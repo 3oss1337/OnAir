@@ -1,0 +1,15 @@
+# Static-analysis conventions (Phase 0; run clang-tidy where available).
+# Real-time audio safety is a core concern (AGENTS.md rules 5-8;
+# docs/architecture.md §6). Warnings are advisory at Phase 0.
+Checks: >
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  bugprone-*,
+  performance-*,
+  readability-*,
+  modernize-*,
+  -readability-braces-around-statements,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length
+WarningsAsErrors: ''
+HeaderFilterRegex: '(source|Tests)/.*'
