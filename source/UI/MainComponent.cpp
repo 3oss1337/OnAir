@@ -494,7 +494,12 @@ void MainComponent::startAudio()
 
     if (service_.openAndStart(sel, &engine_))
     {
+        const auto diag = service_.diagnostics();
         juce::String status = "Running";
+        if (diag.numInputChannels <= 0)
+            status += " - warning: no input channels (select a microphone)";
+        if (diag.numOutputChannels <= 0)
+            status += " - warning: no output channels (select an output device)";
         if (virtualMicButton_.getToggleState() && !virtualmic::isLikelyVirtualCable(out.toStdString()))
             status += " - warning: output is not a virtual cable";
         statusLabel_.setText(status, juce::dontSendNotification);

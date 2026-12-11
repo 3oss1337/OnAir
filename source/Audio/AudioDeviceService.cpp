@@ -38,8 +38,8 @@ AudioDeviceService::AudioDeviceService()
     
     
     
-    manager_.initialise( 0,
-                         0,
+    manager_.initialise( 1,
+                         2,
                          nullptr,
                          false);
 }
