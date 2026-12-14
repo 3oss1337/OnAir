@@ -177,6 +177,7 @@ MainComponent::MainComponent()
     setOpaque(true);
     setWantsKeyboardFocus(true);
     populateChain();
+    presetService_.applyPreset(engine_.dsp(), presets::PresetService::laptopMicPresetJson());
 
     addAndMakeVisible(statusPill_);
 
@@ -273,6 +274,7 @@ MainComponent::MainComponent()
         const int sel = presetBox_.getSelectedId();
         if (sel == 1) applyPresetJson(presets::PresetService::neutralPresetJson());
         else if (sel == 2) applyPresetJson(presets::PresetService::conservativeVoicePresetJson());
+        else if (sel == 3) applyPresetJson(presets::PresetService::laptopMicPresetJson());
         else if (sel > 2 && sel - 3 < static_cast<int>(savedPresets_.size()))
             if (presetService_.loadFromFile(engine_.dsp(), savedPresets_[static_cast<size_t>(sel - 3)])) refreshModules();
     };
@@ -367,6 +369,7 @@ void MainComponent::refreshPresetList()
     presetBox_.clear(juce::dontSendNotification);
     presetBox_.addItem("Neutral", 1);
     presetBox_.addItem("Conservative voice", 2);
+    presetBox_.addItem("Laptop mic", 3);
     savedPresets_.clear();
     int id = 3;
     for (const auto& file : presetDirectory().findChildFiles(juce::File::findFiles, false, "*.json"))
@@ -374,7 +377,7 @@ void MainComponent::refreshPresetList()
         savedPresets_.push_back(file);
         presetBox_.addItem(file.getFileNameWithoutExtension(), id++);
     }
-    presetBox_.setSelectedId(previous > 0 && previous <= presetBox_.getNumItems() ? previous : 1, juce::dontSendNotification);
+    presetBox_.setSelectedId(previous > 0 && previous <= presetBox_.getNumItems() ? previous : 3, juce::dontSendNotification);
 }
 
 void MainComponent::applyPresetJson(const juce::String& json)

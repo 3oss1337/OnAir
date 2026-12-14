@@ -124,4 +124,44 @@ juce::String PresetService::conservativeVoicePresetJson()
     return PresetService::serializePreset("Conservative Voice", chain);
 }
 
+juce::String PresetService::laptopMicPresetJson()
+{
+    dsp::DspProcessor chain; populateStandardChain(chain);
+    using D = dsp::DspProcessor;
+    chain.setParameter(D::Stage::HPF, "hpf.cutoff", 100.0f);
+    chain.setParameter(D::Stage::HPF, "hpf.slope", 24.0f);
+    chain.setParameter(D::Stage::Expander, "expander.threshold", -40.0f);
+    chain.setParameter(D::Stage::Expander, "expander.ratio", 3.0f);
+    chain.setParameter(D::Stage::Expander, "expander.attack", 3.0f);
+    chain.setParameter(D::Stage::Expander, "expander.release", 150.0f);
+    chain.setParameter(D::Stage::Expander, "expander.range", 15.0f);
+    chain.setParameter(D::Stage::DeEsser, "deesser.frequency", 6500.0f);
+    chain.setParameter(D::Stage::DeEsser, "deesser.bandwidth", 1500.0f);
+    chain.setParameter(D::Stage::DeEsser, "deesser.threshold", -34.0f);
+    chain.setParameter(D::Stage::DeEsser, "deesser.maxReduction", 5.0f);
+    chain.setParameter(D::Stage::DeEsser, "deesser.attack", 1.0f);
+    chain.setParameter(D::Stage::DeEsser, "deesser.release", 60.0f);
+    chain.setParameter(D::Stage::EQ, "eq.band1.frequency", 200.0f);
+    chain.setParameter(D::Stage::EQ, "eq.band1.gain", -2.0f);
+    chain.setParameter(D::Stage::EQ, "eq.band1.q", 0.7f);
+    chain.setParameter(D::Stage::EQ, "eq.band2.frequency", 400.0f);
+    chain.setParameter(D::Stage::EQ, "eq.band2.gain", -2.5f);
+    chain.setParameter(D::Stage::EQ, "eq.band2.q", 1.2f);
+    chain.setParameter(D::Stage::EQ, "eq.band3.frequency", 3200.0f);
+    chain.setParameter(D::Stage::EQ, "eq.band3.gain", 3.0f);
+    chain.setParameter(D::Stage::EQ, "eq.band3.q", 0.8f);
+    chain.setParameter(D::Stage::EQ, "eq.band4.frequency", 9000.0f);
+    chain.setParameter(D::Stage::EQ, "eq.band4.gain", -1.5f);
+    chain.setParameter(D::Stage::EQ, "eq.band4.q", 0.7f);
+    chain.setParameter(D::Stage::Compressor, "compressor.threshold", -30.0f);
+    chain.setParameter(D::Stage::Compressor, "compressor.ratio", 3.5f);
+    chain.setParameter(D::Stage::Compressor, "compressor.attack", 10.0f);
+    chain.setParameter(D::Stage::Compressor, "compressor.release", 150.0f);
+    chain.setParameter(D::Stage::Compressor, "compressor.knee", 8.0f);
+    chain.setParameter(D::Stage::Compressor, "compressor.makeup", 4.0f);
+    chain.setParameter(D::Stage::Limiter, "limiter.ceiling", -1.0f);
+    chain.setParameter(D::Stage::Limiter, "limiter.release", 60.0f);
+    return PresetService::serializePreset("Laptop mic", chain);
+}
+
 } 

@@ -35,6 +35,7 @@ public:
 
     [[nodiscard]] static juce::String neutralPresetJson();
     [[nodiscard]] static juce::String conservativeVoicePresetJson();
+    [[nodiscard]] static juce::String laptopMicPresetJson();
 
     bool applyNeutralPreset(dsp::DspProcessor& chain) const { return applyPreset(chain, neutralPresetJson()); }
     bool applyConservativeVoicePreset(dsp::DspProcessor& chain) const { return applyPreset(chain, conservativeVoicePresetJson()); }

@@ -666,3 +666,7 @@ Not changed, with reasons:
 ## UI redesign
 
 New dark theme: `source/UI/Theme.h` (palette), `OnAirLookAndFeel` (custom buttons, pill toggles, sliders, combo boxes, popup menus, typography), `Widgets.h` (`MeterBar` gradient peak/RMS meters, `StatusPill`). MainComponent layout rebuilt: header with product name + monitoring status pill, preset row, full-width virtual-mic hint, device card on the left, scrollable module cards on the right with the EQ response curve, bottom meter/diagnostics area. No code comments. Build + 13/13 CTest pass. Visual appearance cannot be verified in this headless environment - manual check required.
+
+## Laptop-mic tuning preset
+
+Added factory preset "Laptop mic" (HPF 100 Hz/24 dB/oct, expander -40 dB 3:1 range 15 dB, de-esser 6.5 kHz threshold -34 max 5 dB, EQ -2 dB @200 + -2.5 dB @400 + 3 dB @3.2k - 1.5 dB @9k, compressor -30 dB 3.5:1 knee 8 makeup 4 dB, limiter -1 dB). Applied at startup and listed in the preset combo (saved presets now start at id 4). Built + 13/13 tests. NOT listening-validated: values are reasoned for a noisy laptop mic, not tuned by ear.
