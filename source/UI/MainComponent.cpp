@@ -203,7 +203,18 @@ MainComponent::MainComponent()
     monitoringButton_.onClick = [this] { applyControls(); };
     muteButton_.onClick = [this] { applyControls(); };
     bypassButton_.onClick = [this] { applyControls(); };
-    virtualMicButton_.onClick = [this] { updateVirtualMicHint(); };
+    virtualMicButton_.onClick = [this]
+    {
+        if (virtualMicButton_.getToggleState())
+        {
+            selectCableOutputIfAvailable();
+            monitoringButton_.setToggleState(true, juce::dontSendNotification);
+            applyControls();
+            if (service_.isRunning())
+                startAudio();
+        }
+        updateVirtualMicHint();
+    };
     outputBox_.onChange = [this] { updateVirtualMicHint(); };
 
     addAndMakeVisible(masterGainLabel_);
@@ -416,6 +427,18 @@ void MainComponent::updateMonitorBanner()
         statusPill_.setStatus("MONITORING ON", theme::accent);
 }
 
+void MainComponent::selectCableOutputIfAvailable()
+{
+    for (int i = 1; i <= outputBox_.getNumItems(); ++i)
+    {
+        if (virtualmic::isLikelyVirtualCable(outputBox_.getItemText(i - 1).toStdString()))
+        {
+            outputBox_.setSelectedId(i, juce::dontSendNotification);
+            return;
+        }
+    }
+}
+
 void MainComponent::updateVirtualMicHint()
 {
     virtualMicHint_.setText(juce::String(virtualmic::hintFor(virtualMicButton_.getToggleState(), outputBox_.getText().toStdString())), juce::dontSendNotification);
@@ -459,6 +482,8 @@ void MainComponent::refreshDevices()
     bufferBox_.setText(juce::String(AudioDeviceService::kSuggestedBufferSize), juce::dontSendNotification);
 
     refreshChannelList();
+    if (virtualMicButton_.getToggleState())
+        selectCableOutputIfAvailable();
     updateVirtualMicHint();
 }
 

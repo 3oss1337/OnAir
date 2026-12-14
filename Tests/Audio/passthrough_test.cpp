@@ -200,6 +200,38 @@ void testMetering()
 }
 
 
+class DoublerModule final : public radiomic::dsp::DspModule
+{
+public:
+    void prepare(const radiomic::dsp::ProcessSpec&) override {}
+    void reset() noexcept override {}
+    void process(radiomic::dsp::AudioBlock& b) noexcept override
+    {
+        for (int i = 0; i < b.numSamples; ++i) b.samples[i] *= 2.0f;
+    }
+    void setParameter(radiomic::dsp::ParameterId, float) noexcept override {}
+    std::string_view moduleId() const noexcept override { return "doubler"; }
+};
+
+void testEngineAppliesDspChain()
+{
+    radiomic::AudioEngine engine;
+    engine.dsp().setModule(radiomic::dsp::DspProcessor::Stage::HPF, std::make_unique<DoublerModule>());
+    engine.audioDeviceAboutToStart(nullptr);
+    engine.setMonitoringEnabled(true);
+    engine.setMasterMute(false);
+    engine.setMasterGain(1.0f);
+    engine.setOutputCeiling(1.0f);
+
+    float inCh[2] = {0.1f, -0.2f};
+    const float* in[1] = {inCh};
+    float out[2] = {};
+    float* op[1] = {out};
+    engine.audioDeviceIOCallbackWithContext(in, 1, op, 1, 2, {});
+
+    check(nearly(out[0], 0.2f) && nearly(out[1], -0.4f), "engine applies the DspProcessor chain to the signal");
+}
+
 void testAudioEngineCallback()
 {
     radiomic::AudioEngine engine;
@@ -280,6 +312,7 @@ int main()
     testZeroLengthAndNullSafety();
     testOutputNonFiniteAndPoisonCleared();
     testMetering();
+    testEngineAppliesDspChain();
     testAudioEngineCallback();
 
     if (g_failures == 0)

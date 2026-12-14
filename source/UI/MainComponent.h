@@ -79,6 +79,7 @@ private:
     void applyControls();
     void updateMonitorBanner();
     void updateVirtualMicHint();
+    void selectCableOutputIfAvailable();
     void populateChain();
     void refreshModules();
     void applyPresetJson(const juce::String& json);
